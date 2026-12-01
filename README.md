@@ -150,6 +150,33 @@ absent/invalid one (non-numeric, zero, negative), falls back to the 60s default
 rather than being clamped — so a unit mistake like `timeoutSeconds=60000` (meant
 as milliseconds) can't hold a request open for hours.
 
+## Answer size and query pages
+
+Every tool answer is kept within **40,000 characters** (about 10,000 tokens), what a model's context takes without the
+client cutting or refusing it. An answer over it is replaced by `{ tooLarge, characters, budget, note }` saying how to
+narrow the request.
+
+A program that reads the answers itself, rather than a model, can raise the limit for its connection with the
+`maxAnswerChars` query parameter on the MCP endpoint URL, from 10,000 to 1,000,000 characters — for example
+`https://mcp.peaka.studio/p/<projectId>/mcp?maxAnswerChars=500000`. In stdio mode the same setting is the
+`PEAKA_MCP_MAX_ANSWER_CHARS` environment variable. An absent or out-of-range value is the default.
+
+`peaka_execute_sql_query`, `peaka_execute_query` and `peaka_read_query_page` answer a page at a time:
+
+| Parameter | Meaning | Default |
+|---|---|---|
+| `pageSize` | Rows on one answer, 1 to 10,000; fewer come when they would pass the answer size | 500 |
+| `maxChars` | The largest answer in characters, held to the connection's `maxAnswerChars` | the connection's |
+
+An answer is `{ columns, rows, returnedRows }`, with `tables` (SaaS tables read live or from a cache) on the first page,
+and `cursor` plus a `note` when more rows follow: pass the cursor to `peaka_read_query_page` for the next page. Pages
+come from the query engine's own paging, so reading them never runs the query again; read them in order and within
+5 minutes of each other. On a connection of the default size a value longer than 2,000 characters is cut
+(`truncatedCells`, `cellsCutTo`); on a larger one values are kept whole. A single row larger than the answer has its
+values cut shorter until it fits, and keeps the cursor.
+
+For bulk data, the Partner API's Execute Query (async) and exports return every row without these limits.
+
 ## Contact
 
 For feature requests and bugs, please create an issue in this repo. For further support, see the following resources:

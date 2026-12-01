@@ -228,6 +228,28 @@ describe("createAuthenticator", () => {
     });
   });
 
+  describe("maxAnswerChars query parameter (CUS-79: 40,000 by default, 10,000 to 1,000,000)", () => {
+    const sessionFor = async (url?: string) => {
+      const token = await sign({ sub: "u", scope: ["user_access"] });
+      return auth()({ headers: headers(`Bearer ${token}`), url });
+    };
+
+    it.each([
+      ["/mcp?maxAnswerChars=200000", 200000],
+      ["/p/AbC12345/mcp?maxAnswerChars=1000000", 1000000], // at the max
+      ["/mcp?maxAnswerChars=10000", 10000], // at the min
+      ["/mcp?maxAnswerChars=1000001", 40000], // above max -> default
+      ["/mcp?maxAnswerChars=9999", 40000], // below min -> default
+      ["/mcp?maxAnswerChars=1.5e5", 150000],
+      ["/mcp?maxAnswerChars=abc", 40000],
+      ["/mcp", 40000],
+      [undefined, 40000],
+    ])("url %s -> answerChars=%s", async (url, expected) => {
+      const session = await sessionFor(url as string | undefined);
+      expect(session.answerChars).toBe(expected);
+    });
+  });
+
   it("logs the specific failure (iss mismatch) and never logs the token", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     // valid signature, but the issuer does not match config.issuer
