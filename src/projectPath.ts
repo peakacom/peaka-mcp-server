@@ -1,5 +1,6 @@
 import http from "http";
 import type { AddressInfo } from "net";
+import { unsupportedProtocolVersionLog } from "./protocolVersion";
 
 /**
  * The project-preselected MCP endpoint (DEV-4244): a connection URL of the form
@@ -47,6 +48,11 @@ export interface FrontProxyOptions {
 export function startFrontProxy(options: FrontProxyOptions): Promise<http.Server> {
   const server = http.createServer((req, res) => {
     const target = rewriteProjectPath(req.url ?? "/");
+
+    // here rather than in authenticate: this runs once per request, before
+    // auth, so unauthenticated probes are seen too (DEV-4381)
+    const protocolLog = unsupportedProtocolVersionLog(req.method, req.headers);
+    if (protocolLog) console.warn(protocolLog);
 
     const headers = { ...req.headers };
     // the header states what THIS proxy saw, never what a client claims
