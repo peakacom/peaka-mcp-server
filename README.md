@@ -24,7 +24,7 @@ Every project-scoped tool takes a `projectId` argument. If the MCP client does n
 - `peaka_query_golden_sqls`
   - Query question/sql pairs from Peaka's golden sql vector store. If an existing query matches the user's question, it can be reused directly.
 - `peaka_execute_sql_query`
-  - Runs the given sql query on Peaka.
+  - Runs the given sql query on Peaka and returns its first page: up to 500 rows that fit one answer, and a cursor for `peaka_read_query_page` when more rows follow.
 - `peaka_search_relevant_tables`
   - Find up to 10 candidate tables for a question, with current accessible columns, descriptions and index coverage. Start here for data questions, then fetch metadata for the relevant scope. When the index is unavailable or results are unhelpful, use catalog/schema/table discovery. Requires the gateway's `/metadata/{projectId}/relevant-tables` endpoint; it does not execute SQL or rebuild the index.
 - `peaka_get_project_metadata`
@@ -61,6 +61,8 @@ Every project-scoped tool takes a `projectId` argument. If the MCP client does n
   - Read a single saved query by its ID. Returns the full query object including SQL, type, and the materialized-query refresh schedule.
 - `peaka_execute_query`
   - Execute a saved query by its ID in the Peaka project.
+- `peaka_read_query_page`
+  - Read the next page of a query result with the cursor of the last answer of `peaka_execute_sql_query`, `peaka_execute_query` or this tool. Pages come from the query engine's own paging, so the query is not run again.
 - `peaka_create_query`
   - Create a named, saved query in the project's semantic layer. Returns the created query including its ID. For materialized queries, accepts an optional `schedule` to set the auto-refresh cadence — `{type: "interval", repeatDuration: "PT6H"}`, `{type: "cron", cronExpression: "0 0 * * *", timezone: "UTC"}`, or `{type: "none"}` to disable.
 - `peaka_update_query`

@@ -54,6 +54,10 @@
       "description": "Execute a saved query by its ID in a Peaka project. Requires projectId. Use peaka_list_queries to find available query IDs."
     },
     {
+      "name": "peaka_read_query_page",
+      "description": "Read the next page of a query result with the cursor of the last answer, without running the query again."
+    },
+    {
       "name": "peaka_create_query",
       "description": "Create a named, saved query in a Peaka project's semantic layer. Requires projectId. Returns the created query object including its ID."
     },
