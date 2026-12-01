@@ -38,8 +38,9 @@ export const registerReadQueryPageTool: ToolRegister = (server) => {
         }
         const svc = resolveService(session);
         const limits = pageLimits(session, args);
+        const started = Date.now();
         const first = await svc.readQueryPage(args.projectId, at.queryId, at.page, limits.options);
-        const page = await untilRows(svc, args.projectId, first, limits.options);
+        const page = await untilRows(svc, args.projectId, first, limits.options, limits.waitMs, started);
         return { content: [{ type: "text", text: JSON.stringify(pageResult(page, limits)) }] };
       } catch (error) {
         handleToolError(error, log, { tool: "peaka_read_query_page" });

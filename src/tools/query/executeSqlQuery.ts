@@ -39,6 +39,7 @@ export const registerExecuteSqlQueryTool: ToolRegister = (server) => {
       try {
         const svc = resolveService(session);
         const limits = pageLimits(session, args);
+        const started = Date.now();
         reportProgress({
           progress: 0,
           total: 100,
@@ -59,7 +60,7 @@ export const registerExecuteSqlQueryTool: ToolRegister = (server) => {
           page = await svc.executeQueryAsync(args.projectId, { statement: transpiled.query }, limits.options);
           ran = transpiled.query;
         }
-        page = await untilRows(svc, args.projectId, page, limits.options);
+        page = await untilRows(svc, args.projectId, page, limits.options, limits.waitMs, started);
 
         reportProgress({
           progress: 100,

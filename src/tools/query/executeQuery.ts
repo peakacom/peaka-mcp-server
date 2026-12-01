@@ -27,8 +27,9 @@ export const registerExecuteQueryTool: ToolRegister = (server) => {
       try {
         const svc = resolveService(session);
         const limits = pageLimits(session, args);
+        const started = Date.now();
         const first = await svc.executeQueryAsync(args.projectId, { id: args.queryId }, limits.options);
-        const page = await untilRows(svc, args.projectId, first, limits.options);
+        const page = await untilRows(svc, args.projectId, first, limits.options, limits.waitMs, started);
         return {
           content: [{ type: "text", text: JSON.stringify(pageResult(page, limits)) }],
         };
