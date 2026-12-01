@@ -71,11 +71,13 @@ describe("query pages (CUS-79)", () => {
     const result = await untilRows(svc, "P1", page({ data: [], nextUri: NEXT }));
     expect(result.data).toHaveLength(2);
     expect(read).toHaveBeenCalledTimes(2);
-    expect(read).toHaveBeenCalledWith("P1", "20261201_093012_00042_x7k2p", "eyJwIjoiZXhlYyJ9", PAGE_OPTIONS);
+    expect(read).toHaveBeenCalledWith("P1", "20261201_093012_00042_x7k2p", "eyJwIjoiZXhlYyJ9", expect.objectContaining({ pageSize: 500 }));
   });
 
   it("takes its limits from the connection and the call, never above the connection (CUS-79)", () => {
-    expect(pageLimits(undefined)).toEqual({ answerChars: 40_000, cellChars: MAX_CELL_CHARS, options: PAGE_OPTIONS });
+    expect(pageLimits(undefined)).toEqual({ answerChars: 40_000, cellChars: MAX_CELL_CHARS, waitMs: 50_000, options: PAGE_OPTIONS });
+    expect(pageLimits({ accessToken: "t", timeoutMs: 300_000 })).toMatchObject({ waitMs: 290_000, options: { maxWait: 30 } });
+    expect(pageLimits({ accessToken: "t", timeoutMs: 12_000 })).toMatchObject({ waitMs: 5_000, options: { maxWait: 5 } });
     const raised = { accessToken: "t", answerChars: 500_000 };
     expect(pageLimits(raised)).toMatchObject({ answerChars: 500_000, cellChars: null, options: { pageSize: 500, maxBytes: 492_000 } });
     expect(pageLimits(raised, { pageSize: 5_000, maxChars: 100_000 })).toMatchObject({ answerChars: 100_000, options: { pageSize: 5_000, maxBytes: 92_000 } });
@@ -105,5 +107,13 @@ describe("query pages (CUS-79)", () => {
     expect(result).toMatchObject({ tooLarge: true, returnedRows: 0, rows: [] });
     expect(result.cursor).toBeDefined();
     expect(result.note).toContain("select fewer columns");
+  });
+
+  it("answers a run still without rows with its cursor before the connection's timeout", async () => {
+    const read = vi.fn().mockResolvedValue(page({ data: [], nextUri: NEXT }));
+    const result = await untilRows({ readQueryPage: read } as any, "P1", page({ data: [], nextUri: NEXT }), PAGE_OPTIONS, 5_000, Date.now() - 4_500);
+    expect(result.nextUri).toBe(NEXT);
+    expect(read).not.toHaveBeenCalled();
+    expect(pageResult(result).running).toBe(true);
   });
 });

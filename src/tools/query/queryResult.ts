@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { APIService } from "../../api.service";
 import type { PeakaSession, QueryPage, QueryPageOptions, QueryReadTable } from "../../types";
-import { DEFAULT_ANSWER_CHARS, MAX_ANSWER_CHARS } from "../../constants";
+import { DEFAULT_ANSWER_CHARS, DEFAULT_TIMEOUT_MS, MAX_ANSWER_CHARS } from "../../constants";
 import { answerCharsOf } from "../../answerBudget";
 
 /** Rows on one page unless the call asks for another size; past this, the SQL should aggregate. */
@@ -14,8 +14,14 @@ export const MAX_CELL_CHARS = 2_000;
 const MIN_CELL_CHARS = 50;
 /** Room an answer keeps for its columns, notes and cursor besides the rows. */
 const ANSWER_OVERHEAD_CHARS = 8_000;
-/** How long one tool call follows a run that has no rows yet before it answers with a cursor. */
-export const MAX_RUN_WAIT_MS = 4 * 60_000;
+/**
+ * Room left between the last wait for rows and the connection's timeout (timeoutSeconds, 60 s by default, which is also
+ * the MCP SDK's own request timeout): a run still without rows is answered with its cursor before the client gives up on
+ * the call, which would lose the cursor.
+ */
+const WAIT_MARGIN_MS = 10_000;
+/** The longest one Partner API call waits for rows (its maxWait). */
+const MAX_CALL_WAIT_SECONDS = 30;
 
 /** The page size parameters the query tools take (CUS-79). */
 export const pageParameters = {
@@ -43,6 +49,8 @@ export interface PageLimits {
   answerChars: number;
   /** Characters a value may have before it is cut; null when values are not cut. */
   cellChars: number | null;
+  /** How long one tool call waits for a run's first rows before answering with its cursor. */
+  waitMs: number;
   options: QueryPageOptions;
 }
 
@@ -55,13 +63,15 @@ export interface PageLimits {
 export const pageLimits = (session: PeakaSession | undefined, args: { pageSize?: number; maxChars?: number } = {}): PageLimits => {
   const connection = answerCharsOf(session);
   const answerChars = Math.min(args.maxChars ?? connection, connection);
+  const waitMs = Math.max(5_000, (session?.timeoutMs ?? DEFAULT_TIMEOUT_MS) - WAIT_MARGIN_MS);
   return {
     answerChars,
     cellChars: answerChars <= DEFAULT_ANSWER_CHARS ? MAX_CELL_CHARS : null,
+    waitMs,
     options: {
       pageSize: args.pageSize ?? MAX_RESULT_ROWS,
       maxBytes: Math.max(1_024, answerChars - ANSWER_OVERHEAD_CHARS),
-      maxWait: 30,
+      maxWait: Math.min(MAX_CALL_WAIT_SECONDS, Math.floor(waitMs / 1000)),
     },
   };
 };
@@ -112,23 +122,30 @@ export const parseCursor = (cursor: string): { queryId: string; page: string } |
 };
 
 /**
- * Follows a run until it has rows or ends, up to MAX_RUN_WAIT_MS: the Partner API answers a run still working with
- * no rows and a nextUri, which is read again here rather than handed to the model.
+ * Follows a run until it has rows or ends, up to [waitMs] from when the call started (the connection's timeout less a
+ * margin, CUS-79): the Partner API answers a run still working with no rows and a nextUri, which is read again here
+ * rather than handed to the model. A query that needs longer is answered with running and its cursor, and the model
+ * reads on with peaka_read_query_page; the old blocking execute failed with a timeout instead.
  */
 export const untilRows = async (
   svc: APIService,
   projectId: string,
   first: QueryPage,
-  options: QueryPageOptions = PAGE_OPTIONS
+  options: QueryPageOptions = PAGE_OPTIONS,
+  waitMs: number = DEFAULT_TIMEOUT_MS - WAIT_MARGIN_MS,
+  started: number = Date.now()
 ): Promise<QueryPage> => {
-  const started = Date.now();
   let page = first;
-  while (!(page.data?.length) && page.nextUri && Date.now() - started < MAX_RUN_WAIT_MS) {
+  for (;;) {
+    const left = waitMs - (Date.now() - started);
+    if (page.data?.length || !page.nextUri || left < 1_000) return page;
     const at = parseCursor(cursorOf(page.nextUri) ?? "");
-    if (!at) break;
-    page = await svc.readQueryPage(projectId, at.queryId, at.page, options);
+    if (!at) return page;
+    page = await svc.readQueryPage(projectId, at.queryId, at.page, {
+      ...options,
+      maxWait: Math.min(options.maxWait, Math.floor(left / 1000)),
+    });
   }
-  return page;
 };
 
 const cutTo = (value: string | null, limit: number | null): { value: string | null; cut: boolean } =>
