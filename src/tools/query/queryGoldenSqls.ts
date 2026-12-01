@@ -11,6 +11,7 @@ export const registerQueryGoldenSqlsTool: ToolRegister = (server) => {
       `Query question/sql pairs from Peaka's golden sql vector store.
     If you find an existing query matching the user's question, just use it.
     Otherwise use the other tools to figure out the tables and write the query.
+    This search uses the project's embedding model; to list or show all golden SQLs, use peaka_list_golden_sqls.
 
     ${PROJECT_ID_HINT}`,
     annotations: {

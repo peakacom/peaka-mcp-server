@@ -39,7 +39,11 @@
     },
     {
       "name": "peaka_query_golden_sqls",
-      "description": "Query question/SQL pairs from Peaka's golden SQL vector store. Requires projectId. If you find an existing query matching the user's question, just use it. Otherwise use the other tools to figure out the tables and write the query."
+      "description": "Query question/SQL pairs from Peaka's golden SQL vector store. Requires projectId. If you find an existing query matching the user's question, just use it. Otherwise use the other tools to figure out the tables and write the query. Uses the project's embedding model; to list all golden SQLs use peaka_list_golden_sqls."
+    },
+    {
+      "name": "peaka_list_golden_sqls",
+      "description": "List every golden SQL (question/SQL pair) saved in a Peaka project, with its id. Requires projectId. Reads the stored pairs without the embedding model, so it works when peaka_query_golden_sqls fails."
     },
     {
       "name": "peaka_execute_sql_query",
@@ -52,6 +56,10 @@
     {
       "name": "peaka_execute_query",
       "description": "Execute a saved query by its ID in a Peaka project. Requires projectId. Use peaka_list_queries to find available query IDs."
+    },
+    {
+      "name": "peaka_read_query_page",
+      "description": "Read the next page of a query result with the cursor of the last answer, without running the query again."
     },
     {
       "name": "peaka_create_query",
