@@ -3,6 +3,7 @@ import {
   Catalog,
   ColumnDetail,
   GoldenSqlResult,
+  StoredGoldenSqlResult,
   MetadataRefreshResponse,
   MetadataRefreshStatusResponse,
   Project,
@@ -79,6 +80,7 @@ import {
   LIST_SCHEMAS_URL_TEMPLATE,
   LIST_TABLES_URL_TEMPLATE,
   QUERY_GOLDEN_SQL_URL_TEMPLATE,
+  LIST_GOLDEN_SQLS_URL_TEMPLATE,
   QUERY_TABLE_METADATA_URL_TEMPLATE,
   REFRESH_PROJECT_METADATA_URL_TEMPLATE,
   TRANSPILE_TRINO_SQL_URL_TEMPLATE,
@@ -124,6 +126,13 @@ export class APIService {
     });
 
     const response = await this.axiosInstance.get<GoldenSqlResult>(url);
+    return response.data;
+  }
+
+  /** Every golden SQL of the project, as stored: no embedding model is involved. */
+  public async listGoldenSqls(projectId: string): Promise<StoredGoldenSqlResult> {
+    const url = LIST_GOLDEN_SQLS_URL_TEMPLATE({ projectId: encodeURIComponent(projectId) });
+    const response = await this.axiosInstance.get<StoredGoldenSqlResult>(url);
     return response.data;
   }
 
