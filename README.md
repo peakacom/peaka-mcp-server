@@ -22,7 +22,9 @@ Every project-scoped tool takes a `projectId` argument. If the MCP client does n
 - `peaka_list_projects`
   - List all projects accessible with the current API key. For Partner API keys, enumerates projects across all organizations and workspaces. For Project API keys, returns the single project bound to the key.
 - `peaka_query_golden_sqls`
-  - Query question/sql pairs from Peaka's golden sql vector store. If an existing query matches the user's question, it can be reused directly.
+  - Query question/sql pairs from Peaka's golden sql vector store. If an existing query matches the user's question, it can be reused directly. Uses the project's embedding model.
+- `peaka_list_golden_sqls`
+  - List every golden SQL (question/SQL pair) saved in the project, with its id. Reads the stored pairs as they are, without the embedding model.
 - `peaka_execute_sql_query`
   - Runs the given sql query on Peaka and returns its first page: up to 500 rows that fit one answer, and a cursor for `peaka_read_query_page` when more rows follow.
 - `peaka_search_relevant_tables`

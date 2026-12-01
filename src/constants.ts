@@ -31,6 +31,12 @@ export const QUERY_GOLDEN_SQL_URL_TEMPLATE = ({
   query: string;
 }) => `metadata/${projectId}/golden-sql/query?q=${query}`;
 
+export const LIST_GOLDEN_SQLS_URL_TEMPLATE = ({
+  projectId,
+}: {
+  projectId: string;
+}) => `metadata/${projectId}/golden-sqls`;
+
 export const QUERY_TABLE_METADATA_URL_TEMPLATE = ({
   projectId,
   tableName,

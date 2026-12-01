@@ -25,6 +25,17 @@ export interface GoldenSql {
   sql: string;
 }
 
+/** A stored golden SQL as `GET metadata/{projectId}/golden-sqls` returns it: the question is `content`. */
+export interface StoredGoldenSql {
+  id: string;
+  content: string;
+  metadata?: { prompt?: string; sql?: string; [key: string]: unknown };
+}
+
+export interface StoredGoldenSqlResult {
+  result: StoredGoldenSql[];
+}
+
 
 export interface QueryContainer {
   query: string;

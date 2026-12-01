@@ -1,5 +1,6 @@
 import type { ToolRegister } from "../types";
 import { registerQueryGoldenSqlsTool } from "./queryGoldenSqls";
+import { registerListGoldenSqlsTool } from "./listGoldenSqls";
 import { registerExecuteSqlQueryTool } from "./executeSqlQuery";
 import { registerExecuteQueryTool } from "./executeQuery";
 import { registerReadQueryPageTool } from "./readQueryPage";
@@ -12,6 +13,7 @@ import { registerMaterializedQueryStatusTool } from "./getMaterializedQueryStatu
 
 export const registerQueryTools: ToolRegister = (server) => {
   registerQueryGoldenSqlsTool(server);
+  registerListGoldenSqlsTool(server);
   registerExecuteSqlQueryTool(server);
   registerExecuteQueryTool(server);
   registerReadQueryPageTool(server);
