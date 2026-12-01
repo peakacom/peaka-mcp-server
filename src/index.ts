@@ -33,6 +33,10 @@ const server = new FastMCP<PeakaSession>({
   name: "Peaka",
   version: PEAKA_MCP_VERSION,
   instructions: PEAKA_SERVER_INSTRUCTIONS,
+  // No tool uses roots. Left on, fastmcp sends roots/list after initialize to
+  // any client advertising roots.listChanged; over stateless HTTP there is no
+  // stream to deliver it on, so it only ever times out (DEV-4381).
+  roots: { enabled: false },
   ...(mode === "httpStream" && {
     authenticate,
     health: {

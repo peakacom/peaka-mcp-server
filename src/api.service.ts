@@ -35,7 +35,8 @@ import {
   DeleteQueryResponse,
   RefreshMaterializedQueryResponse,
   MaterializedQueryStatus,
-  QueryResult,
+  QueryPage,
+  QueryPageOptions,
   TableMetadataResult,
   RelevantTablesResponse,
   ProjectTableList,
@@ -57,7 +58,8 @@ import {
   GET_PROJECT_METADATA_URL_TEMPLATE,
   GET_RELATIONS_URL_TEMPLATE,
   GET_TABLE_STATISTICS_URL_TEMPLATE,
-  EXECUTE_QUERY_URL_TEMPLATE,
+  EXECUTE_QUERY_ASYNC_URL_TEMPLATE,
+  READ_QUERY_PAGE_URL_TEMPLATE,
   REFRESH_MATERIALIZED_QUERY_URL_TEMPLATE,
   LIST_MATERIALIZED_QUERY_STATUSES_URL_TEMPLATE,
   GET_MATERIALIZED_QUERY_STATUS_URL_TEMPLATE,
@@ -512,16 +514,32 @@ export class APIService {
     return response.data;
   }
 
-  public async executeQuery(
+  /**
+   * Starts a run of the Partner API's Execute Query (async) and returns its first page: {@code body} is Execute
+   * Query's request ({ statement } or { id }), the rows come in its COMPACT format.
+   */
+  public async executeQueryAsync(
     projectId: string,
-    queryId: string
-  ): Promise<QueryResult> {
-    const url = EXECUTE_QUERY_URL_TEMPLATE({
-      projectId,
+    body: { statement: string } | { id: string },
+    options: QueryPageOptions
+  ): Promise<QueryPage> {
+    const url = EXECUTE_QUERY_ASYNC_URL_TEMPLATE({ projectId });
+    const response = await this.axiosInstance.post<QueryPage>(url, body, {
+      params: { format: "COMPACT", ...options },
     });
+    return response.data;
+  }
 
-    const response = await this.axiosInstance.post<QueryResult>(url, {
-      id: queryId,
+  /** The page of a run that a nextUri named, by its run and page. */
+  public async readQueryPage(
+    projectId: string,
+    queryId: string,
+    page: string,
+    options: QueryPageOptions
+  ): Promise<QueryPage> {
+    const url = READ_QUERY_PAGE_URL_TEMPLATE({ projectId, queryId });
+    const response = await this.axiosInstance.get<QueryPage>(url, {
+      params: { page, format: "COMPACT", ...options },
     });
     return response.data;
   }
@@ -563,20 +581,6 @@ export class APIService {
     });
 
     const response = await this.axiosInstance.get<MaterializedQueryStatus>(url);
-    return response.data;
-  }
-
-  public async executeSQLStatement(
-    projectId: string,
-    statement: string
-  ): Promise<QueryResult> {
-    const url = EXECUTE_QUERY_URL_TEMPLATE({
-      projectId,
-    });
-
-    const response = await this.axiosInstance.post<QueryResult>(url, {
-      statement,
-    });
     return response.data;
   }
 

@@ -404,32 +404,32 @@ export interface Connection {
 
 export type ConnectionDetail = { type: string } & Record<string, unknown>;
 
-export interface QueryResultColumn {
-  catalogId: string;
-  catalogName: string;
-  schemaName: string;
-  tableName: string;
-  columnName: string;
-}
-
-export interface QueryResultCellValue {
-  name: string;
-  displayName: string;
-  dataType: string;
-  value: string;
-  order: number;
-}
-
 /** A SaaS table a statement read and how (DEV-4186); database tables are not listed. */
 export interface QueryReadTable {
   table: string;
   cache: "live" | "preparing" | "ready" | "unknown" | string;
 }
 
-export interface QueryResult {
-  columns: QueryResultColumn[];
-  data: QueryResultCellValue[][];
+/**
+ * A page of a run of the Partner API's Execute Query (async), in its COMPACT format (CUS-79): pages come from Trino's
+ * own paging, so reading the next one never runs the query again.
+ */
+export interface QueryPage {
+  queryId?: string;
+  state?: string;
+  columns?: { columnName: string; dataType?: string | null }[];
+  data?: (string | null)[][];
+  /** The SaaS tables read and how; on the first page only. */
   tables?: QueryReadTable[];
+  /** The next page; absent on the last one. */
+  nextUri?: string;
+}
+
+/** How a page is asked for: rows at most, about this many bytes at most, seconds to wait for rows. */
+export interface QueryPageOptions {
+  pageSize: number;
+  maxBytes: number;
+  maxWait: number;
 }
 
 export enum RelationshipType {

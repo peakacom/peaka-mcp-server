@@ -186,11 +186,19 @@ export const DELETE_QUERY_URL_TEMPLATE = ({
   queryId: string;
 }) => `data/projects/${projectId}/queries/${queryId}`;
 
-export const EXECUTE_QUERY_URL_TEMPLATE = ({
+export const EXECUTE_QUERY_ASYNC_URL_TEMPLATE = ({
   projectId,
 }: {
   projectId: string;
-}) => `data/projects/${projectId}/queries/execute`;
+}) => `data/projects/${encodeURIComponent(projectId)}/queries/executeAsync`;
+
+export const READ_QUERY_PAGE_URL_TEMPLATE = ({
+  projectId,
+  queryId,
+}: {
+  projectId: string;
+  queryId: string;
+}) => `data/projects/${encodeURIComponent(projectId)}/queries/executeAsync/${encodeURIComponent(queryId)}`;
 
 export const REFRESH_MATERIALIZED_QUERY_URL_TEMPLATE = ({
   projectId,
@@ -466,7 +474,7 @@ To find the tables for a question, use two calls instead of listing catalogs, sc
 Then run SQL with peaka_execute_sql_query. If the project is too large to list, the first call returns its schemas: list one schema, or use peaka_search_relevant_tables.
 
 Answering:
-- Say what the numbers cover: tables, filters, time window. When a result is cut (truncated) or a SaaS table was read live, say it may be incomplete.
+- Say what the numbers cover: tables, filters, time window. When a result has more pages (a cursor) you did not read, or a SaaS table was read live, say it may be incomplete.
 - An unknown is not zero: when the data cannot answer (a missing table, no field to match on, a partial read), say it cannot be determined; never give 0 or "none" for it.
 - State units and assumptions (currency, cents or units, time zone); when the data has no unit, say so.
 
