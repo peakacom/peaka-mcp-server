@@ -21,4 +21,15 @@ describe("response budget (DEV-4186)", () => {
     const body = JSON.parse(((await added[0].execute({}, {})) as { content: { text: string }[] }).content[0].text);
     expect(body).toMatchObject({ tooLarge: true, characters: 50_000 });
   });
+
+  it("keeps to the connection's maxAnswerChars (CUS-79)", async () => {
+    const added: { execute: (args: unknown, context: unknown) => Promise<unknown> }[] = [];
+    const server = budgetedServer({ addTool: (tool: never) => added.push(tool) } as never);
+    server.addTool({ name: "peaka_list_columns", execute: async () => ({ content: [{ type: "text", text: "y".repeat(50_000) }] }) } as never);
+    const raised = (await added[0].execute({}, { session: { accessToken: "t", answerChars: 200_000 } })) as { content: { text: string }[] };
+    expect(raised.content[0].text).toHaveLength(50_000);
+    const body = JSON.parse(((await added[0].execute({}, { session: { accessToken: "t" } })) as { content: { text: string }[] }).content[0].text);
+    expect(body).toMatchObject({ tooLarge: true, budget: RESPONSE_BUDGET_CHARS });
+    expect(body.note).toContain("maxAnswerChars");
+  });
 });

@@ -2,6 +2,7 @@ import type { IncomingHttpHeaders } from "http";
 import { jwtVerify, decodeJwt, type JWTPayload, type JWTVerifyGetKey } from "jose";
 import type { PeakaSession } from "./types";
 import { DEFAULT_TIMEOUT_MS, MAX_TIMEOUT_SECONDS } from "./constants";
+import { answerCharsFrom } from "./answerBudget";
 
 export type TokenErrorKind = "invalid_token" | "insufficient_scope";
 
@@ -266,6 +267,16 @@ function presentedIdentifiers(token: string): { iss: string; aud: string; scope:
   }
 }
 
+/** The connection's answer size from the `maxAnswerChars` query parameter on the MCP endpoint (CUS-79). */
+function answerCharsFromRequest(url: string | undefined): number {
+  if (!url) return answerCharsFrom(undefined);
+  try {
+    return answerCharsFrom(new URL(url, "http://localhost").searchParams.get("maxAnswerChars") ?? undefined);
+  } catch {
+    return answerCharsFrom(undefined);
+  }
+}
+
 /**
  * Builds the fastmcp `authenticate` handler: rejects missing/invalid tokens
  * with a transport-level 401 and insufficient-scope with a 403, before any
@@ -284,6 +295,7 @@ export function createAuthenticator(config: AuthConfig, keySet: JWTVerifyGetKey)
     const resourceMetadata = resourceMetadataUrl(request.headers);
     const readonly = isReadonlyRequest(request.url);
     const timeoutMs = timeoutMsFromRequest(request.url);
+    const answerChars = answerCharsFromRequest(request.url);
     const host = logSafe(
       firstHeader(request.headers["x-forwarded-host"]) ?? request.headers.host,
     );
@@ -302,7 +314,7 @@ export function createAuthenticator(config: AuthConfig, keySet: JWTVerifyGetKey)
     const token = authHeader.slice(7);
     try {
       const session = await verifyAccessToken(token, config, keySet);
-      return { ...session, readonly, timeoutMs };
+      return { ...session, readonly, timeoutMs, answerChars };
     } catch (err) {
       if (err instanceof TokenError) {
         const presented = presentedIdentifiers(token);
