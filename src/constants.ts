@@ -23,6 +23,16 @@ export const DEFAULT_TIMEOUT_MS = 60000;
 // request open for hours.
 export const MAX_TIMEOUT_SECONDS = 600;
 
+/**
+ * A tool answer's size, in characters, unless the connection says otherwise (CUS-79): about 10,000 tokens, what a model's
+ * context takes without the client cutting or refusing it.
+ */
+export const DEFAULT_ANSWER_CHARS = 40_000;
+/** The largest answer a connection may ask for with `maxAnswerChars`: for a program reading answers, not a model. */
+export const MAX_ANSWER_CHARS = 1_000_000;
+/** The smallest: below this an answer cannot hold a page with its columns and notes. */
+export const MIN_ANSWER_CHARS = 10_000;
+
 export const QUERY_GOLDEN_SQL_URL_TEMPLATE = ({
   projectId,
   query,

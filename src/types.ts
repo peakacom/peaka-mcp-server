@@ -13,6 +13,12 @@ export interface PeakaSession {
    * to {@link DEFAULT_TIMEOUT_MS} when absent, invalid, or above the max.
    */
   timeoutMs?: number;
+  /**
+   * The largest tool answer this connection takes, in characters, from the `maxAnswerChars` query parameter on the MCP
+   * endpoint (`?maxAnswerChars=<n>`, 10,000 to 1,000,000), CUS-79. For a program that reads the answers rather than a
+   * model. Defaults to {@link DEFAULT_ANSWER_CHARS} when absent, invalid or out of range.
+   */
+  answerChars?: number;
   [key: string]: unknown;
 }
 
