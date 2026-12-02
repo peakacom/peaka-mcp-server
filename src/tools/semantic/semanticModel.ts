@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { resolveService } from "../../context";
-import { PROJECT_ID_HINT } from "../shared";
+import { PROJECT_ID_HINT, requireWrite } from "../shared";
+import { SEMANTIC_MODEL_GUIDE } from "./modelGuide";
 import type { ToolRegister } from "../types";
 import { handleToolError } from "../../error";
 import { pageLimits, pageParameters, pageResult, untilRows } from "../query/queryResult";
@@ -156,7 +157,7 @@ export const registerSemanticQueryTool: ToolRegister = (server) => {
 export const registerValidateSemanticModelTool: ToolRegister = (server) => {
   server.addTool({
     name: "peaka_validate_semantic_model",
-    description: `Checks a semantic model document (the JSON a semantic catalog's model is written in: one model object or an array of them) against a semantic catalog and returns { valid, models, problems } with every problem found. Nothing is stored; saving a model is done in Peaka Studio or through the Partner API.
+    description: `Checks a semantic model document (the JSON a semantic catalog's model is written in: one model object or an array of them) against a semantic catalog and returns { valid, models, problems } with every problem found. Nothing is stored. Validate every draft before peaka_save_semantic_model; the problems name the key and what is wrong, so fix all of them and validate again. A valid model can still compute wrong numbers: peaka_get_semantic_model_guide says what to check.
 
     ${PROJECT_ID_HINT}`,
     annotations: { title: "Validate Semantic Model", readOnlyHint: true, openWorldHint: false, destructiveHint: false },
@@ -170,6 +171,86 @@ export const registerValidateSemanticModelTool: ToolRegister = (server) => {
         return text(await resolveService(session).validateSemanticModel(args.projectId, args.catalogId, args.document));
       } catch (error) {
         handleToolError(error, log, { tool: "peaka_validate_semantic_model" });
+      }
+    },
+  });
+};
+
+const documentSchema = () =>
+  z
+    .union([z.record(z.string(), z.any()), z.array(z.record(z.string(), z.any()))])
+    .describe("The model document: one model object, or an array of them.");
+
+/** How to write a model: the workflow, the format, and the choices that are valid but give wrong numbers. */
+export const registerSemanticModelGuideTool: ToolRegister = (server) => {
+  server.addTool({
+    name: "peaka_get_semantic_model_guide",
+    description: `Returns the guide to writing a Peaka semantic model (metrics, dimensions, explores over a project's tables): the workflow from reading the sources to saving, every key of the format, and how to check that the metrics give the right numbers. Read it before creating or changing a semantic model.`,
+    annotations: { title: "Semantic Model Guide", readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    parameters: z.object({}),
+    execute: async () => ({ content: [{ type: "text" as const, text: SEMANTIC_MODEL_GUIDE }] }),
+  });
+};
+
+/** A starter document that shows every part of the format the service accepts today. */
+export const registerSemanticModelTemplateTool: ToolRegister = (server) => {
+  server.addTool({
+    name: "peaka_get_semantic_model_template",
+    description: `Returns a complete example semantic model document (datasets, fields with time grains, relationships, explores, metrics, parameters, saved questions), from the model library Peaka validates with. Keys starting with "_" are comments explaining each part. Use it as the starting point for a new model; replace its sources and names with the project's own.
+
+    ${PROJECT_ID_HINT}`,
+    annotations: { title: "Get Semantic Model Template", readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    parameters: z.object({ projectId: projectId() }),
+    execute: async (args, { log, session }) => {
+      try {
+        return text(await resolveService(session).getSemanticModelTemplate(args.projectId));
+      } catch (error) {
+        handleToolError(error, log, { tool: "peaka_get_semantic_model_template" });
+      }
+    },
+  });
+};
+
+/** The stored document, the one to edit: describe gives the compiled definition, not this. */
+export const registerGetSemanticModelTool: ToolRegister = (server) => {
+  server.addTool({
+    name: "peaka_get_semantic_model",
+    description: `Returns the model document stored on a semantic catalog exactly as it was written (one model object or an array of them), or null when the catalog has no model yet. This is the document to change when editing a model: saving replaces it whole, so start from it rather than from peaka_describe_semantic_explore, which shows what the model publishes, not its source.
+
+    ${PROJECT_ID_HINT}`,
+    annotations: { title: "Get Semantic Model", readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    parameters: z.object({ projectId: projectId(), catalogId: catalogId() }),
+    execute: async (args, { log, session }) => {
+      try {
+        return text(await resolveService(session).getSemanticModelDocument(args.projectId, args.catalogId));
+      } catch (error) {
+        handleToolError(error, log, { tool: "peaka_get_semantic_model" });
+      }
+    },
+  });
+};
+
+/** Replaces the model document: separately permissioned, and only after the user has seen it. */
+export const registerSaveSemanticModelTool: ToolRegister = (server) => {
+  server.addTool({
+    name: "peaka_save_semantic_model",
+    description: `Saves a semantic model document to a semantic catalog, replacing the document it had (every model in it). It is validated first and refused with every problem found; a saved model takes effect at once for everyone who queries the catalog. Answers with the model names it defines. Needs the permission to manage catalogs.
+
+    BEFORE RUNNING THIS TOOL:
+      - Validate the document with peaka_validate_semantic_model until it is valid.
+      - Check the metrics' numbers against plain SQL as peaka_get_semantic_model_guide describes.
+      - Show the user what will be saved (explores, metrics and what they mean, what changed from the stored document) and save only when the user agrees.
+    After saving, ask a few questions with peaka_semantic_query and compare them with the SQL results.
+
+    ${PROJECT_ID_HINT}`,
+    annotations: { title: "Save Semantic Model", readOnlyHint: false, openWorldHint: false, destructiveHint: true },
+    canAccess: requireWrite,
+    parameters: z.object({ projectId: projectId(), catalogId: catalogId(), document: documentSchema() }),
+    execute: async (args, { log, session }) => {
+      try {
+        return text(await resolveService(session).saveSemanticModel(args.projectId, args.catalogId, args.document));
+      } catch (error) {
+        handleToolError(error, log, { tool: "peaka_save_semantic_model" });
       }
     },
   });

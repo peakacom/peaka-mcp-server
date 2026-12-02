@@ -5,6 +5,10 @@ import {
   registerListSemanticModelsTool,
   registerSemanticQueryTool,
   registerValidateSemanticModelTool,
+  registerGetSemanticModelTool,
+  registerSaveSemanticModelTool,
+  registerSemanticModelGuideTool,
+  registerSemanticModelTemplateTool,
 } from "./semanticModel";
 
 const mocks = vi.hoisted(() => ({ resolve: vi.fn() }));
@@ -111,5 +115,31 @@ describe("semantic model tools", () => {
       problems: ["x"],
     });
     expect(validateSemanticModel).toHaveBeenCalledWith("p", "13", document);
+  });
+
+  it("reads the stored document and the template, and saves only for a writable session", async () => {
+    const getSemanticModelDocument = vi.fn().mockResolvedValue(null);
+    const getSemanticModelTemplate = vi.fn().mockResolvedValue({ name: "my_model" });
+    const saveSemanticModel = vi.fn().mockResolvedValue(["m"]);
+    const document = [{ name: "m", datasets: [] }];
+
+    expect(await call(registerGetSemanticModelTool, { projectId: "p", catalogId: "13" }, { getSemanticModelDocument })).toBeNull();
+    expect(getSemanticModelDocument).toHaveBeenCalledWith("p", "13");
+    expect(await call(registerSemanticModelTemplateTool, { projectId: "p" }, { getSemanticModelTemplate })).toEqual({ name: "my_model" });
+    expect(await call(registerSaveSemanticModelTool, { projectId: "p", catalogId: "13", document }, { saveSemanticModel })).toEqual(["m"]);
+    expect(saveSemanticModel).toHaveBeenCalledWith("p", "13", document);
+
+    const save = tool(registerSaveSemanticModelTool);
+    expect(save.annotations.destructiveHint).toBe(true);
+    expect(save.canAccess({ readonly: true })).toBe(false);
+    expect(save.canAccess({ readonly: false })).toBe(true);
+  });
+
+  it("hands out the guide without calling Peaka", async () => {
+    const answer = await tool(registerSemanticModelGuideTool).execute({}, { log: { error() {} }, session: {} });
+    const guide = answer.content[0].text as string;
+    expect(guide).toContain("peaka_validate_semantic_model");
+    expect(guide).toContain("primary_key");
+    expect(guide).toContain("count(DISTINCT key)");
   });
 });

@@ -491,6 +491,8 @@ Then run SQL with peaka_execute_sql_query. If the project is too large to list, 
 
 Semantic models: a table marked [explore] answers with governed metrics (already aggregated) and dimensions, and one marked [saved question] is a saved answer. When an explore fits the question, prefer it to the raw tables behind it: read it with peaka_get_project_metadata (its metrics, dimensions, grains, examples and semanticRules), then query it in SQL as those rules say, or ask it with peaka_semantic_query by naming its metrics, dimensions and filters (names from peaka_describe_semantic_explore; Peaka writes the SQL). Never SUM or AVG a metric again.
 
+To create or change a semantic model, read peaka_get_semantic_model_guide first, validate every draft with peaka_validate_semantic_model, and save with peaka_save_semantic_model only after the user has seen it.
+
 Answering:
 - Say what the numbers cover: tables, filters, time window. When a result has more pages (a cursor) you did not read, or a SaaS table was read live, say it may be incomplete.
 - An unknown is not zero: when the data cannot answer (a missing table, no field to match on, a partial read), say it cannot be determined; never give 0 or "none" for it.
@@ -525,6 +527,11 @@ export const SEMANTIC_QUESTIONS_URL_TEMPLATE = ({ projectId }: { projectId: stri
 export const SEMANTIC_QUERY_URL_TEMPLATE = ({ projectId }: { projectId: string }) => `${semanticBase(projectId)}/query`;
 
 export const SEMANTIC_COMPILE_URL_TEMPLATE = ({ projectId }: { projectId: string }) => `${semanticBase(projectId)}/query/compile`;
+
+export const SEMANTIC_MODEL_DOCUMENT_URL_TEMPLATE = ({ projectId, catalogId }: { projectId: string; catalogId: string }) =>
+  `${semanticBase(projectId)}/catalogs/${encodeURIComponent(catalogId)}/model`;
+
+export const SEMANTIC_MODEL_TEMPLATE_URL_TEMPLATE = ({ projectId }: { projectId: string }) => `${semanticBase(projectId)}/model-template`;
 
 export const SEMANTIC_MODEL_VALIDATE_URL_TEMPLATE = ({ projectId, catalogId }: { projectId: string; catalogId: string }) =>
   `${semanticBase(projectId)}/catalogs/${encodeURIComponent(catalogId)}/model/validate`;

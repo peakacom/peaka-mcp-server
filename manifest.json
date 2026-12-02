@@ -170,6 +170,22 @@
       "description": "Check a semantic model document against a semantic catalog without storing it."
     },
     {
+      "name": "peaka_get_semantic_model_guide",
+      "description": "How to write a Peaka semantic model: workflow, format, and checks that its metrics give the right numbers."
+    },
+    {
+      "name": "peaka_get_semantic_model_template",
+      "description": "A complete example semantic model document. Requires projectId."
+    },
+    {
+      "name": "peaka_get_semantic_model",
+      "description": "The model document stored on a semantic catalog, as written. Requires projectId and catalogId."
+    },
+    {
+      "name": "peaka_save_semantic_model",
+      "description": "Save a model document to a semantic catalog, replacing the stored one; validated first. Requires projectId, catalogId and document."
+    },
+    {
       "name": "peaka_refresh_project_metadata",
       "description": "Refresh project metadata for a specific catalog. Requires projectId. Use when a data source has structurally changed (e.g. new tables or columns added). Triggers the refresh asynchronously and returns immediately; poll peaka_get_metadata_refresh_status to track progress until COMPLETED or FAILED."
     },

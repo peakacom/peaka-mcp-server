@@ -8,6 +8,10 @@ import {
   registerListSemanticQuestionsTool,
   registerSemanticQueryTool,
   registerValidateSemanticModelTool,
+  registerSemanticModelGuideTool,
+  registerSemanticModelTemplateTool,
+  registerGetSemanticModelTool,
+  registerSaveSemanticModelTool,
 } from "./semanticModel";
 
 export const registerSemanticTools: ToolRegister = (server) => {
@@ -19,4 +23,8 @@ export const registerSemanticTools: ToolRegister = (server) => {
   registerListSemanticQuestionsTool(server);
   registerSemanticQueryTool(server);
   registerValidateSemanticModelTool(server);
+  registerSemanticModelGuideTool(server);
+  registerSemanticModelTemplateTool(server);
+  registerGetSemanticModelTool(server);
+  registerSaveSemanticModelTool(server);
 };

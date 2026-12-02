@@ -93,6 +93,8 @@ import {
   SEMANTIC_QUERY_URL_TEMPLATE,
   SEMANTIC_COMPILE_URL_TEMPLATE,
   SEMANTIC_MODEL_VALIDATE_URL_TEMPLATE,
+  SEMANTIC_MODEL_DOCUMENT_URL_TEMPLATE,
+  SEMANTIC_MODEL_TEMPLATE_URL_TEMPLATE,
 } from "./constants";
 
 export interface APIServiceOptions {
@@ -471,6 +473,24 @@ export class APIService {
   /** Every problem of a model document, without storing it. */
   public async validateSemanticModel(projectId: string, catalogId: string, document: unknown): Promise<unknown> {
     const response = await this.axiosInstance.post(SEMANTIC_MODEL_VALIDATE_URL_TEMPLATE({ projectId, catalogId }), document);
+    return response.data;
+  }
+
+  /** The model document stored on a semantic catalog, as it was written; null when it has none. */
+  public async getSemanticModelDocument(projectId: string, catalogId: string): Promise<unknown> {
+    const response = await this.axiosInstance.get(SEMANTIC_MODEL_DOCUMENT_URL_TEMPLATE({ projectId, catalogId }));
+    return response.data ?? null;
+  }
+
+  /** A complete starter model document from the model library the service validates with. */
+  public async getSemanticModelTemplate(projectId: string): Promise<unknown> {
+    const response = await this.axiosInstance.get(SEMANTIC_MODEL_TEMPLATE_URL_TEMPLATE({ projectId }));
+    return response.data;
+  }
+
+  /** Replaces a semantic catalog's model document; refused with every problem when it is not valid. */
+  public async saveSemanticModel(projectId: string, catalogId: string, document: unknown): Promise<unknown> {
+    const response = await this.axiosInstance.put(SEMANTIC_MODEL_DOCUMENT_URL_TEMPLATE({ projectId, catalogId }), document);
     return response.data;
   }
 

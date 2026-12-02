@@ -95,6 +95,14 @@ Every project-scoped tool takes a `projectId` argument. If the MCP client does n
   - Ask an explore a structured question (metrics, dimensions, filters, sort, limit); Peaka writes and runs the statement as the caller and returns it with the first page of rows. Refusals keep their semantic codes.
 - `peaka_validate_semantic_model`
   - Check a semantic model document against a semantic catalog without storing it.
+- `peaka_get_semantic_model_guide`
+  - How to write a semantic model: the workflow, every key of the format, and how to check that the metrics give the right numbers.
+- `peaka_get_semantic_model_template`
+  - A complete example model document from the model library Peaka validates with.
+- `peaka_get_semantic_model`
+  - The model document stored on a semantic catalog, as written: the document to edit.
+- `peaka_save_semantic_model`
+  - Save a model document to a semantic catalog, replacing the stored one. Validated first; needs the permission to manage catalogs. Not available in read-only mode.
 - `peaka_refresh_project_metadata`
   - Refresh project metadata for a specific catalog. Long-running; triggers the refresh and polls for completion.
 - `peaka_get_metadata_refresh_status`
