@@ -489,7 +489,7 @@ To find the tables for a question, use two calls instead of listing catalogs, sc
 2. peaka_get_project_metadata with tables=["catalog.schema.table", ...] returns the chosen tables' columns, types, descriptions and relations in one call.
 Then run SQL with peaka_execute_sql_query. If the project is too large to list, the first call returns its schemas: list one schema, or use peaka_search_relevant_tables.
 
-Semantic models: a table marked [explore] answers with governed metrics (already aggregated) and dimensions, and one marked [saved question] is a saved answer. When an explore fits the question, prefer it to the raw tables behind it: read it with peaka_get_project_metadata (its metrics, dimensions, grains, examples and semanticRules), then query it in SQL as those rules say. Never SUM or AVG a metric again.
+Semantic models: a table marked [explore] answers with governed metrics (already aggregated) and dimensions, and one marked [saved question] is a saved answer. When an explore fits the question, prefer it to the raw tables behind it: read it with peaka_get_project_metadata (its metrics, dimensions, grains, examples and semanticRules), then query it in SQL as those rules say, or ask it with peaka_semantic_query by naming its metrics, dimensions and filters (names from peaka_describe_semantic_explore; Peaka writes the SQL). Never SUM or AVG a metric again.
 
 Answering:
 - Say what the numbers cover: tables, filters, time window. When a result has more pages (a cursor) you did not read, or a SaaS table was read live, say it may be incomplete.
