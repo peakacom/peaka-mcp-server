@@ -102,7 +102,7 @@ export const registerSemanticQueryTool: ToolRegister = (server) => {
     description: `Asks one explore of a semantic model a question by naming its parts, not by writing SQL: metrics, dimensions (with an optional time grain), filters, sort and a row limit. Peaka writes the statement from the model's own definitions and runs it as you, so masks and row rules apply; the answer carries that statement and the first page of rows.
 
     BEFORE RUNNING THIS TOOL: describe the explore with peaka_describe_semantic_explore and use only the names it lists.
-      - filters: field to a value, a list (IN), {"op": ">=", "value": ...}, or {"or": [...]} / {"and": [...]} / {"not": {...}}. Date values may be relative: "@today-30d", "@sow", "@som".
+      - filters: field to a value, a list (IN), {"op": "gte", "value": ...} (op is one of eq, ne, gt, gte, lt, lte, in, not_in, between, not_between, contains, starts_with, ends_with, is_null, is_not_null), or {"or": [...]} / {"and": [...]} / {"not": {...}}. Date values may be relative: "@today-30d", "@sow", "@som".
       - having: the same shape keyed by metric, applied after the metrics are calculated.
       - sort: only by a dimension or metric the question asks for; a time dimension with a grain sorts as "dataset.field__grain".
       - limit: rows in all (default 1000, at most 100000); the order is applied first, so a sorted question with limit 10 is a top 10.
