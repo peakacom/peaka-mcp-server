@@ -2,9 +2,21 @@ import type { ToolRegister } from "../types";
 import { registerCreateSemanticCatalogTool } from "./createSemanticCatalog";
 import { registerCreateSemanticTableTool } from "./createSemanticTable";
 import { registerDeleteSemanticTableTool } from "./deleteSemanticTable";
+import {
+  registerDescribeSemanticExploreTool,
+  registerListSemanticModelsTool,
+  registerListSemanticQuestionsTool,
+  registerSemanticQueryTool,
+  registerValidateSemanticModelTool,
+} from "./semanticModel";
 
 export const registerSemanticTools: ToolRegister = (server) => {
   registerCreateSemanticCatalogTool(server);
   registerCreateSemanticTableTool(server);
   registerDeleteSemanticTableTool(server);
+  registerListSemanticModelsTool(server);
+  registerDescribeSemanticExploreTool(server);
+  registerListSemanticQuestionsTool(server);
+  registerSemanticQueryTool(server);
+  registerValidateSemanticModelTool(server);
 };
