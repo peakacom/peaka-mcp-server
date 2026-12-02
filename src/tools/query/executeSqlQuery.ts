@@ -14,7 +14,7 @@ export const registerExecuteSqlQueryTool: ToolRegister = (server) => {
   server.addTool({
     name: "peaka_execute_sql_query",
     description:
-      `Runs the given SQL on Peaka. The SQL is Trino: catalog.schema.table names as listed; DATE '2025-01-31' and INTERVAL '30' DAY literals; integer division truncates (CAST to DOUBLE for ratios); NOT EXISTS instead of NOT IN when NULLs are possible; aggregate in SQL. A failing query returns Trino's message with its line and column: fix that part and run again. Full rules: the peaka_sql_query_rule_set resource.
+      `Runs the given SQL on Peaka. The SQL is Trino: catalog.schema.table names as listed; DATE '2025-01-31' and INTERVAL '30' DAY literals; integer division truncates (CAST to DOUBLE for ratios); NOT EXISTS instead of NOT IN when NULLs are possible; aggregate in SQL. A failing query returns Trino's message with its line and column: fix that part and run again. On an explore (a semantic model's table) select dimensions and metrics by their quoted names and GROUP BY the dimensions; metrics are already aggregated, so never wrap them in SUM/AVG/COUNT; a time dimension is selected as "dataset.field__<grain>" and filtered on "dataset.field"; a SEMANTIC_REFUSAL names its fix. Full rules: the peaka_sql_query_rule_set resource.
 
     BEFORE RUNNING THIS TOOL:
       1: Find the tables with peaka_list_project_tables (one line a table, with its cache state), then read the chosen tables' columns with peaka_get_project_metadata and tables=[...] in one call. If the project is too large to list, list one schema or use peaka_search_relevant_tables.
