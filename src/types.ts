@@ -485,3 +485,26 @@ export type MetadataRefreshStatus =
 export interface MetadataRefreshStatusResponse {
   status: MetadataRefreshStatus;
 }
+
+/** A question to one explore of a semantic model, as the Partner API takes it. */
+export interface SemanticQueryRequest {
+  catalogId?: string;
+  catalog?: string;
+  model: string;
+  explore: string;
+  metrics?: string[];
+  dimensions?: (string | { field: string; grain?: string })[];
+  filters?: Record<string, unknown>;
+  having?: Record<string, unknown>;
+  parameters?: Record<string, unknown>;
+  sort?: { field: string; direction?: "asc" | "desc" }[];
+  limit?: number;
+  totals?: "none" | "rollup" | "grand";
+  pivot?: { field: string; values?: string[] };
+}
+
+/** The first page of a semantic question's run, with the statement it was asked as. */
+export interface SemanticQueryPage extends QueryPage {
+  statement?: string;
+  reference?: string;
+}

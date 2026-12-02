@@ -43,6 +43,8 @@ import {
   ProjectTableList,
   ScopeDescriptions,
   MetadataLevel,
+  SemanticQueryRequest,
+  SemanticQueryPage,
 } from "./types";
 import {
   CREATE_CACHE_URL_TEMPLATE,
@@ -84,6 +86,13 @@ import {
   QUERY_TABLE_METADATA_URL_TEMPLATE,
   REFRESH_PROJECT_METADATA_URL_TEMPLATE,
   TRANSPILE_TRINO_SQL_URL_TEMPLATE,
+  SEMANTIC_MODELS_URL_TEMPLATE,
+  SEMANTIC_MODEL_DEFINITION_URL_TEMPLATE,
+  SEMANTIC_EXPLORE_DEFINITION_URL_TEMPLATE,
+  SEMANTIC_QUESTIONS_URL_TEMPLATE,
+  SEMANTIC_QUERY_URL_TEMPLATE,
+  SEMANTIC_COMPILE_URL_TEMPLATE,
+  SEMANTIC_MODEL_VALIDATE_URL_TEMPLATE,
 } from "./constants";
 
 export interface APIServiceOptions {
@@ -418,6 +427,50 @@ export class APIService {
     });
 
     const response = await this.axiosInstance.delete<DeleteCacheResponse>(url);
+    return response.data;
+  }
+
+  /** The project's semantic catalogs, their models and the explores each model offers. */
+  public async listSemanticModels(projectId: string, catalogId?: string): Promise<unknown> {
+    const response = await this.axiosInstance.get(SEMANTIC_MODELS_URL_TEMPLATE({ projectId }), {
+      params: catalogId ? { catalogId } : undefined,
+    });
+    return response.data;
+  }
+
+  /** One model's definition, or one explore's when explore is given (the connector's semantic.definition). */
+  public async describeSemantic(projectId: string, catalogId: string, model: string, explore?: string): Promise<unknown> {
+    const url = explore
+      ? SEMANTIC_EXPLORE_DEFINITION_URL_TEMPLATE({ projectId, catalogId, model, explore })
+      : SEMANTIC_MODEL_DEFINITION_URL_TEMPLATE({ projectId, catalogId, model });
+    const response = await this.axiosInstance.get(url);
+    return response.data;
+  }
+
+  /** The saved questions of the project's models, each as the statement that asks it. */
+  public async listSemanticQuestions(projectId: string, filter: { catalogId?: string; model?: string }): Promise<unknown> {
+    const params = Object.fromEntries(Object.entries(filter).filter(([, value]) => value));
+    const response = await this.axiosInstance.get(SEMANTIC_QUESTIONS_URL_TEMPLATE({ projectId }), { params });
+    return response.data;
+  }
+
+  /** Asks a structured question; answers with its first page (COMPACT) and the statement it was asked as. */
+  public async semanticQuery(projectId: string, body: SemanticQueryRequest, options: QueryPageOptions): Promise<SemanticQueryPage> {
+    const response = await this.axiosInstance.post<SemanticQueryPage>(SEMANTIC_QUERY_URL_TEMPLATE({ projectId }), body, {
+      params: { format: "COMPACT", ...options },
+    });
+    return response.data;
+  }
+
+  /** The statement a structured question becomes, checked against the model; nothing runs. */
+  public async compileSemanticQuery(projectId: string, body: SemanticQueryRequest): Promise<unknown> {
+    const response = await this.axiosInstance.post(SEMANTIC_COMPILE_URL_TEMPLATE({ projectId }), body);
+    return response.data;
+  }
+
+  /** Every problem of a model document, without storing it. */
+  public async validateSemanticModel(projectId: string, catalogId: string, document: unknown): Promise<unknown> {
+    const response = await this.axiosInstance.post(SEMANTIC_MODEL_VALIDATE_URL_TEMPLATE({ projectId, catalogId }), document);
     return response.data;
   }
 

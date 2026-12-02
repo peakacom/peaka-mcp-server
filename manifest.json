@@ -150,6 +150,26 @@
       "description": "Delete a semantic table from a semantic catalog. Requires projectId, catalogId, and tableId. The underlying saved query is not affected."
     },
     {
+      "name": "peaka_list_semantic_models",
+      "description": "List the project's semantic models: catalogs, models and the explores each offers."
+    },
+    {
+      "name": "peaka_describe_semantic_explore",
+      "description": "Describe an explore of a semantic model (or the whole model): metrics, dimensions with their time grains, parameters, descriptions."
+    },
+    {
+      "name": "peaka_list_semantic_questions",
+      "description": "List the saved questions of the project's semantic models, each as the SQL statement that asks it."
+    },
+    {
+      "name": "peaka_semantic_query",
+      "description": "Ask an explore of a semantic model a structured question (metrics, dimensions, filters, sort, limit); returns the statement Peaka ran and the first page of rows."
+    },
+    {
+      "name": "peaka_validate_semantic_model",
+      "description": "Check a semantic model document against a semantic catalog without storing it."
+    },
+    {
       "name": "peaka_refresh_project_metadata",
       "description": "Refresh project metadata for a specific catalog. Requires projectId. Use when a data source has structurally changed (e.g. new tables or columns added). Triggers the refresh asynchronously and returns immediately; poll peaka_get_metadata_refresh_status to track progress until COMPLETED or FAILED."
     },

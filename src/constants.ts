@@ -495,3 +495,34 @@ Answering:
 - State units and assumptions (currency, cents or units, time zone); when the data has no unit, say so.
 
 A table of a SaaS source that is not marked [cached] is read live, and a live read may return only its first page of records: say so instead of presenting it as the whole table. A database table (e.g. Oracle) is read live and in full; caching it does not help. The list gives this in each schema's header. Do not create caches to work around a failing or slow query, and create one only when the user asks for it or agrees.`;
+
+/** The semantic model API (DEV-4250): every path under the project, its parts encoded. */
+const semanticBase = (projectId: string) => `data/projects/${encodeURIComponent(projectId)}/semantic`;
+
+export const SEMANTIC_MODELS_URL_TEMPLATE = ({ projectId }: { projectId: string }) => `${semanticBase(projectId)}/models`;
+
+export const SEMANTIC_MODEL_DEFINITION_URL_TEMPLATE = ({
+  projectId,
+  catalogId,
+  model,
+}: {
+  projectId: string;
+  catalogId: string;
+  model: string;
+}) => `${semanticBase(projectId)}/catalogs/${encodeURIComponent(catalogId)}/models/${encodeURIComponent(model)}`;
+
+export const SEMANTIC_EXPLORE_DEFINITION_URL_TEMPLATE = (at: {
+  projectId: string;
+  catalogId: string;
+  model: string;
+  explore: string;
+}) => `${SEMANTIC_MODEL_DEFINITION_URL_TEMPLATE(at)}/explores/${encodeURIComponent(at.explore)}`;
+
+export const SEMANTIC_QUESTIONS_URL_TEMPLATE = ({ projectId }: { projectId: string }) => `${semanticBase(projectId)}/questions`;
+
+export const SEMANTIC_QUERY_URL_TEMPLATE = ({ projectId }: { projectId: string }) => `${semanticBase(projectId)}/query`;
+
+export const SEMANTIC_COMPILE_URL_TEMPLATE = ({ projectId }: { projectId: string }) => `${semanticBase(projectId)}/query/compile`;
+
+export const SEMANTIC_MODEL_VALIDATE_URL_TEMPLATE = ({ projectId, catalogId }: { projectId: string; catalogId: string }) =>
+  `${semanticBase(projectId)}/catalogs/${encodeURIComponent(catalogId)}/model/validate`;

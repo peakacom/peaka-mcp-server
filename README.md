@@ -85,6 +85,16 @@ Every project-scoped tool takes a `projectId` argument. If the MCP client does n
   - Create a semantic table inside a semantic catalog, backed by a saved query. Requires `catalogId`, `schemaName`, `tableName`, and `queryId`.
 - `peaka_delete_semantic_table`
   - Delete a semantic table from a semantic catalog. The underlying saved query is not affected.
+- `peaka_list_semantic_models`
+  - List the project's semantic models: catalogs, models and the explores each offers.
+- `peaka_describe_semantic_explore`
+  - Describe an explore (or a whole model): metrics, dimensions with their time grains, parameters, descriptions.
+- `peaka_list_semantic_questions`
+  - List the models' saved questions, each as the SQL statement that asks it.
+- `peaka_semantic_query`
+  - Ask an explore a structured question (metrics, dimensions, filters, sort, limit); Peaka writes and runs the statement as the caller and returns it with the first page of rows. Refusals keep their semantic codes.
+- `peaka_validate_semantic_model`
+  - Check a semantic model document against a semantic catalog without storing it.
 - `peaka_refresh_project_metadata`
   - Refresh project metadata for a specific catalog. Long-running; triggers the refresh and polls for completion.
 - `peaka_get_metadata_refresh_status`
