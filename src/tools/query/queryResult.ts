@@ -86,6 +86,8 @@ export interface PagedQueryResult {
   tables?: QueryReadTable[];
   /** Rows on this page. */
   returnedRows: number;
+  /** Whether this answer is the whole result: false while a cursor leads to more rows or the run is still going. */
+  complete: boolean;
   /** Where the next page is, for peaka_read_query_page; absent on the last page. */
   cursor?: string;
   /** The run has not produced rows yet; read the cursor again. */
@@ -192,7 +194,7 @@ export const pageResult = (page: QueryPage, limits: PageLimits = pageLimits(unde
       tooLarge
         ? `A row of this page is over the ${limits.answerChars.toLocaleString("en-US")} characters an answer may have even with every value cut to ${MIN_CELL_CHARS} characters, so this page's ${shaped.rows.length} row(s) are not shown: select fewer columns.${cursor ? " The cursor goes on after them." : ""}`
         : running
-          ? "The query is still running and has no rows yet: call peaka_read_query_page with the cursor."
+          ? "The query is still running and has no rows yet; this is not an empty result. Call peaka_read_query_page with the cursor and report no answer until it returns rows or complete is true."
           : cursor
             ? `More rows follow. These ${rows.length} rows are not the whole result: aggregate in SQL (COUNT, SUM, GROUP BY) for totals, or call peaka_read_query_page with the cursor for the next page. Pages are read in order and within 5 minutes of each other; the query is not run again.`
             : "",
@@ -205,6 +207,7 @@ export const pageResult = (page: QueryPage, limits: PageLimits = pageLimits(unde
       rows,
       ...(page.tables?.length ? { tables: page.tables } : {}),
       returnedRows: rows.length,
+      complete: cursor === undefined,
       ...(cursor ? { cursor } : {}),
       ...(running ? { running: true as const } : {}),
       ...(!tooLarge && shaped.truncatedCells ? { truncatedCells: shaped.truncatedCells, cellsCutTo: cellChars ?? undefined } : {}),

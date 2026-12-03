@@ -24,6 +24,7 @@ describe("query pages (CUS-79)", () => {
       columns: [{ name: "status", type: "varchar(12)" }, { name: "n", type: "bigint" }],
       rows: [["Completed", "42"], [null, "7"]],
       returnedRows: 2,
+      complete: true,
     });
   });
 
@@ -38,6 +39,8 @@ describe("query pages (CUS-79)", () => {
   it("says a run with no rows yet is still running", () => {
     const result = pageResult(page({ data: [], nextUri: NEXT }));
     expect(result.running).toBe(true);
+    expect(result.complete).toBe(false);
+    expect(result.note).toContain("not an empty result");
     expect(result.note).toContain("still running");
   });
 

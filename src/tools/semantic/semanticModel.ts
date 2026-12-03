@@ -108,7 +108,7 @@ export const registerSemanticQueryTool: ToolRegister = (server) => {
       - limit: rows in all (default 1000, at most 100000); the order is applied first, so a sorted question with limit 10 is a top 10.
       - totals: "rollup" or "grand" adds total rows (marked _is_total). pivot spreads one dimension's values into columns.
     A question the model cannot answer is refused with a problem whose params.code says why (e.g. UNKNOWN_METRIC, UNREACHABLE_FIELD, GRAIN_UNSUPPORTED) and params.about.offered what it offers instead: correct the question from that, do not guess.
-    The answer is { statement, reference, columns, rows, returnedRows }; when more rows follow it has a cursor for peaka_read_query_page (the question is not run again).
+    The answer is { statement, reference, columns, rows, returnedRows, complete }; while complete is false it has a cursor for peaka_read_query_page (the question is not run again) - no rows with complete false means the query is still running, not that the answer is empty.
 
     ${PROJECT_ID_HINT}`,
     annotations: { title: "Semantic Query", readOnlyHint: true, openWorldHint: true, destructiveHint: false },
@@ -118,7 +118,7 @@ export const registerSemanticQueryTool: ToolRegister = (server) => {
       model: model(),
       explore: z.string().describe("The explore to ask."),
       metrics: z.array(z.string()).optional().describe("Metric names."),
-      dimensions: z.array(dimension()).optional().describe('"dataset.field", or {"field": "dataset.field", "grain": "month"}.'),
+      dimensions: z.array(dimension()).optional().describe('A dimension as peaka_describe_semantic_explore lists it ("dimension": "dataset.field" or the explore\'s shorter alias for it), or {"field": ..., "grain": "month"}. Synonyms are for finding a field, not names to ask by.'),
       filters: z.record(z.string(), z.any()).optional().describe("Row filters, keyed by dataset.field."),
       having: z.record(z.string(), z.any()).optional().describe("Filters on calculated metrics, keyed by metric."),
       parameters: z.record(z.string(), z.any()).optional().describe("Values for the model's parameters."),
