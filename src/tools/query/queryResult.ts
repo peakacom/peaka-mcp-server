@@ -165,7 +165,7 @@ export const governanceNote = (governance: QueryGovernance | undefined): string 
   const parts: string[] = [];
   if (governance.rowsLimited?.length) {
     parts.push(
-      `An access rule limits the rows you may read from ${governance.rowsLimited.join(", ")}: this result covers only those rows. ` +
+      `An access rule applies to the rows you read from ${governance.rowsLimited.join(", ")}: this result covers only the rows you may see, which may not be all of the data. ` +
         "Report counts and totals as covering only the data you are allowed to see; do not present them as the whole data, " +
         "and do not conclude that a value, group or segment missing here does not exist."
     );

@@ -141,7 +141,7 @@ describe("pageResult with governance (DEV-4250)", () => {
       masked: [{ table: "oracle.telco.kpi", column: "msisdn", effect: "NULL" }],
       note: undefined,
     });
-    expect(result.note).toContain("covers only those rows");
+    expect(result.note).toContain("covers only the rows you may see");
     expect(result.note).toContain("do not conclude that a value, group or segment missing here does not exist");
     expect(result.note).toContain("oracle.telco.kpi.msisdn");
     expect(result.note).toContain("not empty or missing");
