@@ -438,6 +438,16 @@ export interface QueryPage {
   tables?: QueryReadTable[];
   /** The next page; absent on the last one. */
   nextUri?: string;
+  /** What an access rule did to the answer for this caller; absent when nothing (DEV-4250). */
+  governance?: QueryGovernance;
+}
+
+/** Tables whose rows an access rule limited and columns that read masked, by name only; never a rule or a value. */
+export interface QueryGovernance {
+  rowsLimited?: string[];
+  masked?: { table: string; column: string; effect: string }[];
+  unavailable?: boolean;
+  note?: string;
 }
 
 /** How a page is asked for: rows at most, about this many bytes at most, seconds to wait for rows. */

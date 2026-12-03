@@ -120,3 +120,41 @@ describe("query pages (CUS-79)", () => {
     expect(pageResult(result).running).toBe(true);
   });
 });
+
+describe("pageResult with governance (DEV-4250)", () => {
+  const governed = {
+    queryId: "q1",
+    columns: [{ columnName: "segment", dataType: "varchar" }],
+    data: [["Consumer"]],
+    governance: {
+      rowsLimited: ["oracle.telco.kpi"],
+      masked: [{ table: "oracle.telco.kpi", column: "msisdn", effect: "NULL" }],
+      note: "from the API",
+    },
+  };
+
+  it("tells the model the rows are limited and masked values are hidden, and keeps the names", () => {
+    const result = pageResult(governed);
+    expect(result.complete).toBe(true);
+    expect(result.governance).toEqual({
+      rowsLimited: ["oracle.telco.kpi"],
+      masked: [{ table: "oracle.telco.kpi", column: "msisdn", effect: "NULL" }],
+      note: undefined,
+    });
+    expect(result.note).toContain("covers only those rows");
+    expect(result.note).toContain("do not conclude that a value, group or segment missing here does not exist");
+    expect(result.note).toContain("oracle.telco.kpi.msisdn");
+    expect(result.note).toContain("not empty or missing");
+  });
+
+  it("says an unreadable governance may limit the answer", () => {
+    const result = pageResult({ ...governed, governance: { unavailable: true } });
+    expect(result.note).toContain("could not be read");
+  });
+
+  it("says nothing without governance", () => {
+    const result = pageResult({ ...governed, governance: undefined });
+    expect(result.governance).toBeUndefined();
+    expect(result.note).toBeUndefined();
+  });
+});

@@ -496,6 +496,7 @@ To create or change a semantic model, read peaka_get_semantic_model_guide first,
 Answering:
 - Say what the numbers cover: tables, filters, time window. When a result has more pages (a cursor) you did not read, or a SaaS table was read live, say it may be incomplete.
 - An unknown is not zero: when the data cannot answer (a missing table, no field to match on, a partial read), say it cannot be determined; never give 0 or "none" for it.
+- An answer with governance was shaped by an access rule for you: rowsLimited means it covers only the rows you may see, so say its totals are not the whole data's and never conclude that a missing group does not exist; a masked column's NULL is hidden from you, not empty, so say it is not shown to you.
 - State units and assumptions (currency, cents or units, time zone); when the data has no unit, say so.
 
 A table of a SaaS source that is not marked [cached] is read live, and a live read may return only its first page of records: say so instead of presenting it as the whole table. A database table (e.g. Oracle) is read live and in full; caching it does not help. The list gives this in each schema's header. Do not create caches to work around a failing or slow query, and create one only when the user asks for it or agrees.`;

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { APIService } from "../../api.service";
-import type { PeakaSession, QueryPage, QueryPageOptions, QueryReadTable } from "../../types";
+import type { PeakaSession, QueryGovernance, QueryPage, QueryPageOptions, QueryReadTable } from "../../types";
 import { DEFAULT_ANSWER_CHARS, DEFAULT_TIMEOUT_MS, MAX_ANSWER_CHARS } from "../../constants";
 import { answerCharsOf } from "../../answerBudget";
 
@@ -97,6 +97,8 @@ export interface PagedQueryResult {
   cellsCutTo?: number;
   /** A row of this page did not fit the answer even with its values cut, so the page's rows are not shown. */
   tooLarge?: true;
+  /** What an access rule did to this answer for the caller: rows limited, columns masked (DEV-4250). */
+  governance?: QueryGovernance;
   note?: string;
 }
 
@@ -150,6 +152,34 @@ export const untilRows = async (
   }
 };
 
+/**
+ * What the model must say about an answer an access rule shaped (DEV-4250): the rows it reads are only those this
+ * caller may see, so a total or a breakdown is not the whole data's, and an absent group may exist; a masked value is
+ * hidden from the caller, not empty. Names tables and columns only, as the Partner API does.
+ */
+export const governanceNote = (governance: QueryGovernance | undefined): string => {
+  if (!governance) return "";
+  if (governance.unavailable) {
+    return "Whether an access rule limited this result could not be read: say the answer may cover only the rows you are allowed to see.";
+  }
+  const parts: string[] = [];
+  if (governance.rowsLimited?.length) {
+    parts.push(
+      `An access rule limits the rows you may read from ${governance.rowsLimited.join(", ")}: this result covers only those rows. ` +
+        "Report counts and totals as covering only the data you are allowed to see; do not present them as the whole data, " +
+        "and do not conclude that a value, group or segment missing here does not exist."
+    );
+  }
+  if (governance.masked?.length) {
+    const columns = [...new Set(governance.masked.map((m) => `${m.table}.${m.column}`))].join(", ");
+    parts.push(
+      `These columns are masked for you: ${columns}. A NULL or masked value there is hidden from you, not empty or missing; ` +
+        "say it is not shown to you, and treat anything computed from it as computed from masked values."
+    );
+  }
+  return parts.join(" ");
+};
+
 const cutTo = (value: string | null, limit: number | null): { value: string | null; cut: boolean } =>
   value !== null && limit !== null && value.length > limit
     ? { value: `${value.slice(0, limit)}… (+${value.length - limit} characters)`, cut: true }
@@ -185,6 +215,7 @@ export const pageResult = (page: QueryPage, limits: PageLimits = pageLimits(unde
     const rows = tooLarge ? [] : shaped.rows;
     const running = !tooLarge && rows.length === 0 && cursor !== undefined;
     const notes = [
+      governanceNote(page.governance),
       live.length
         ? `${live.join(", ")} ${live.length > 1 ? "were" : "was"} read live from a SaaS source, and a live read may return only the first page of records: do not present the result as complete.`
         : "",
@@ -206,6 +237,7 @@ export const pageResult = (page: QueryPage, limits: PageLimits = pageLimits(unde
       columns,
       rows,
       ...(page.tables?.length ? { tables: page.tables } : {}),
+      ...(page.governance ? { governance: { ...page.governance, note: undefined } } : {}),
       returnedRows: rows.length,
       complete: cursor === undefined,
       ...(cursor ? { cursor } : {}),
