@@ -9,6 +9,9 @@ import {
   registerSaveSemanticModelTool,
   registerSemanticModelGuideTool,
   registerSemanticModelTemplateTool,
+  registerCompileSemanticQueryTool,
+  registerListSemanticRollupsTool,
+  registerImportSemanticOssieTool,
 } from "./semanticModel";
 
 const mocks = vi.hoisted(() => ({ resolve: vi.fn() }));
@@ -124,7 +127,7 @@ describe("semantic model tools", () => {
     const document = [{ name: "m", datasets: [] }];
 
     expect(await call(registerGetSemanticModelTool, { projectId: "p", catalogId: "13" }, { getSemanticModelDocument })).toBeNull();
-    expect(getSemanticModelDocument).toHaveBeenCalledWith("p", "13");
+    expect(getSemanticModelDocument).toHaveBeenCalledWith("p", "13", undefined, undefined);
     expect(await call(registerSemanticModelTemplateTool, { projectId: "p" }, { getSemanticModelTemplate })).toEqual({ name: "my_model" });
     expect(await call(registerSaveSemanticModelTool, { projectId: "p", catalogId: "13", document }, { saveSemanticModel })).toEqual(["m"]);
     expect(saveSemanticModel).toHaveBeenCalledWith("p", "13", document);
@@ -141,5 +144,52 @@ describe("semantic model tools", () => {
     expect(guide).toContain("peaka_validate_semantic_model");
     expect(guide).toContain("primary_key");
     expect(guide).toContain("count(DISTINCT key)");
+  });
+});
+
+describe("semantic rollups, segments and formats", () => {
+  it("passes segments and answers with the rollup that answered", async () => {
+    const semanticQuery = vi.fn().mockResolvedValue({
+      queryId: "q1",
+      state: "FINISHED",
+      statement: "SELECT ...",
+      reference: "t.abone.kpi",
+      rollup: { model: "abone", explore: "kpi", used: "genel", candidates: [{ rollup: "genel", reason: "USED" }] },
+      columns: [{ columnName: "subscribers", dataType: "bigint" }],
+      data: [[42]],
+    });
+    const body = await call(
+      registerSemanticQueryTool,
+      { projectId: "p", catalogId: "13", model: "abone", explore: "kpi", metrics: ["subscribers"], segments: ["kpi.fiber"] },
+      { semanticQuery }
+    );
+    expect(semanticQuery.mock.calls[0][1].segments).toEqual(["kpi.fiber"]);
+    expect(body.rollup.used).toBe("genel");
+    expect(body.rows).toEqual([[42]]);
+  });
+
+  it("compiles without the project in the question and lists rollups", async () => {
+    const compileSemanticQuery = vi.fn().mockResolvedValue({ statement: "SELECT 1", rollup: { used: null } });
+    const listSemanticRollups = vi.fn().mockResolvedValue({ catalog: "abone", rollups: [] });
+
+    expect(await call(registerCompileSemanticQueryTool, { projectId: "p", catalogId: "13", model: "m", explore: "e", metrics: ["x"] },
+      { compileSemanticQuery })).toEqual({ statement: "SELECT 1", rollup: { used: null } });
+    expect(compileSemanticQuery).toHaveBeenCalledWith("p", { catalogId: "13", model: "m", explore: "e", metrics: ["x"] });
+    expect(await call(registerListSemanticRollupsTool, { projectId: "p", catalogId: "13" }, { listSemanticRollups }))
+      .toEqual({ catalog: "abone", rollups: [] });
+    expect(listSemanticRollups).toHaveBeenCalledWith("p", "13");
+  });
+
+  it("answers a YAML document as text and reads an Ossie document in", async () => {
+    const getSemanticModelDocument = vi.fn().mockResolvedValue("name: m\ndatasets: []\n");
+    mocks.resolve.mockReturnValue({ getSemanticModelDocument });
+    const answer = await tool(registerGetSemanticModelTool).execute({ projectId: "p", catalogId: "13", format: "yaml" },
+      { log: { error() {} }, session: {}, reportProgress() {} });
+    expect(answer.content[0].text).toBe("name: m\ndatasets: []\n");
+    expect(getSemanticModelDocument).toHaveBeenCalledWith("p", "13", "yaml", undefined);
+
+    const importSemanticOssie = vi.fn().mockResolvedValue({ model: {}, untranslated: [], problems: [] });
+    await call(registerImportSemanticOssieTool, { projectId: "p", document: "version: 0.3.0\n", catalog: "oracle" }, { importSemanticOssie });
+    expect(importSemanticOssie).toHaveBeenCalledWith("p", "version: 0.3.0\n", { catalog: "oracle" });
   });
 });

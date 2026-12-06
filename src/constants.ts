@@ -489,9 +489,13 @@ To find the tables for a question, use two calls instead of listing catalogs, sc
 2. peaka_get_project_metadata with tables=["catalog.schema.table", ...] returns the chosen tables' columns, types, descriptions and relations in one call.
 Then run SQL with peaka_execute_sql_query. If the project is too large to list, the first call returns its schemas: list one schema, or use peaka_search_relevant_tables.
 
-Semantic models: a table marked [explore] answers with governed metrics (already aggregated) and dimensions, and one marked [saved question] is a saved answer. When an explore fits the question, prefer it to the raw tables behind it: read it with peaka_get_project_metadata (its metrics, dimensions, grains, examples and semanticRules), then query it in SQL as those rules say, or ask it with peaka_semantic_query by naming its metrics, dimensions and filters (names from peaka_describe_semantic_explore; Peaka writes the SQL). Never SUM or AVG a metric again.
+Semantic models: for a business question (revenue, counts, rates, broken down by something), check the project's semantic models first with peaka_list_semantic_models. A model's explores answer with governed metrics (already aggregated) and dimensions; its saved questions (peaka_list_semantic_questions) are ready answers. When an explore fits:
+1. peaka_describe_semantic_explore gives its metrics, dimensions with their grains, segments (named filters) and parameters.
+2. Ask it with peaka_semantic_query, naming metrics, dimensions, filters and segments; Peaka writes the SQL from the model's definitions, the answer says whether a rollup answered it, and a refusal names what is offered instead. Prefer this to writing SQL against the explore or its source tables: it is fewer calls and cannot double-count.
+3. Write SQL yourself (peaka_execute_sql_query on <catalog>.<model>.<explore>) only for what a question cannot say; never SUM or AVG a metric again.
+In peaka_list_project_tables a table marked [explore] is such an explore, and one marked [saved question] a saved answer.
 
-To create or change a semantic model, read peaka_get_semantic_model_guide first, validate every draft with peaka_validate_semantic_model, and save with peaka_save_semantic_model only after the user has seen it.
+To create or change a semantic model, read peaka_get_semantic_model_guide first, validate every draft with peaka_validate_semantic_model, and save with peaka_save_semantic_model only after the user has seen it. peaka_list_semantic_rollups says which rollups (pre-aggregated tables) a model keeps and whether they are built.
 
 Answering:
 - Say what the numbers cover: tables, filters, time window. When a result has more pages (a cursor) you did not read, or a SaaS table was read live, say it may be incomplete.
@@ -536,3 +540,11 @@ export const SEMANTIC_MODEL_TEMPLATE_URL_TEMPLATE = ({ projectId }: { projectId:
 
 export const SEMANTIC_MODEL_VALIDATE_URL_TEMPLATE = ({ projectId, catalogId }: { projectId: string; catalogId: string }) =>
   `${semanticBase(projectId)}/catalogs/${encodeURIComponent(catalogId)}/model/validate`;
+
+export const SEMANTIC_ROLLUPS_URL_TEMPLATE = ({ projectId, catalogId }: { projectId: string; catalogId: string }) =>
+  `${semanticBase(projectId)}/catalogs/${encodeURIComponent(catalogId)}/rollups`;
+
+export const SEMANTIC_MODEL_OSSIE_URL_TEMPLATE = ({ projectId, catalogId }: { projectId: string; catalogId: string }) =>
+  `${semanticBase(projectId)}/catalogs/${encodeURIComponent(catalogId)}/model/ossie`;
+
+export const SEMANTIC_OSSIE_IMPORT_URL_TEMPLATE = ({ projectId }: { projectId: string }) => `${semanticBase(projectId)}/ossie/import`;

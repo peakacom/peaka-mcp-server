@@ -503,6 +503,7 @@ export interface SemanticQueryRequest {
   metrics?: string[];
   dimensions?: (string | { field: string; grain?: string })[];
   filters?: Record<string, unknown>;
+  segments?: string[];
   having?: Record<string, unknown>;
   parameters?: Record<string, unknown>;
   sort?: { field: string; direction?: "asc" | "desc" }[];
@@ -515,4 +516,16 @@ export interface SemanticQueryRequest {
 export interface SemanticQueryPage extends QueryPage {
   statement?: string;
   reference?: string;
+  /** Which rollup answered the question (used), or none, and why each candidate did or did not fit. */
+  rollup?: SemanticRollupDecision;
 }
+
+export interface SemanticRollupDecision {
+  model: string;
+  explore: string;
+  used?: string | null;
+  candidates?: { rollup: string; reason: string; detail?: string | null }[];
+}
+
+/** A model document format: the stored JSON, the same tree in YAML, or an Apache Ossie export. */
+export type SemanticModelFormat = "json" | "yaml" | "ossie";

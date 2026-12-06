@@ -103,12 +103,13 @@ export const registerSemanticQueryTool: ToolRegister = (server) => {
 
     BEFORE RUNNING THIS TOOL: describe the explore with peaka_describe_semantic_explore and use only the names it lists.
       - filters: field to a value, a list (IN), {"op": "gte", "value": ...} (op is one of eq, ne, gt, gte, lt, lte, in, not_in, between, not_between, contains, starts_with, ends_with, is_null, is_not_null), or {"or": [...]} / {"and": [...]} / {"not": {...}}. Date values may be relative: "@today-30d", "@sow", "@som".
+      - segments: named filters the explore offers (describe lists them as segments), e.g. ["subscribers.fiber"]: rows where the segment holds. Prefer a segment to rebuilding its condition from fields.
       - having: the same shape keyed by metric, applied after the metrics are calculated.
       - sort: only by a dimension or metric the question asks for; a time dimension with a grain sorts as "dataset.field__grain".
       - limit: rows in all (default 1000, at most 100000); the order is applied first, so a sorted question with limit 10 is a top 10.
       - totals: "rollup" or "grand" adds total rows (marked _is_total). pivot spreads one dimension's values into columns.
     A question the model cannot answer is refused with a problem whose params.code says why (e.g. UNKNOWN_METRIC, UNREACHABLE_FIELD, GRAIN_UNSUPPORTED) and params.about.offered what it offers instead: correct the question from that, do not guess.
-    The answer is { statement, reference, columns, rows, returnedRows, complete }; while complete is false it has a cursor for peaka_read_query_page (the question is not run again) - no rows with complete false means the query is still running, not that the answer is empty.
+    The answer is { statement, reference, rollup, columns, rows, returnedRows, complete }. rollup says whether a pre-aggregated table (a rollup) answered: rollup.used names it, null means the question was computed from the sources; the answer is the same either way. While complete is false it has a cursor for peaka_read_query_page (the question is not run again) - no rows with complete false means the query is still running, not that the answer is empty.
 
     ${PROJECT_ID_HINT}`,
     annotations: { title: "Semantic Query", readOnlyHint: true, openWorldHint: true, destructiveHint: false },
@@ -120,6 +121,7 @@ export const registerSemanticQueryTool: ToolRegister = (server) => {
       metrics: z.array(z.string()).optional().describe("Metric names."),
       dimensions: z.array(dimension()).optional().describe('A dimension as peaka_describe_semantic_explore lists it ("dimension": "dataset.field" or the explore\'s shorter alias for it), or {"field": ..., "grain": "month"}. Synonyms are for finding a field, not names to ask by.'),
       filters: z.record(z.string(), z.any()).optional().describe("Row filters, keyed by dataset.field."),
+      segments: z.array(z.string()).optional().describe("Named filters to apply, as describe lists them (dataset.segment)."),
       having: z.record(z.string(), z.any()).optional().describe("Filters on calculated metrics, keyed by metric."),
       parameters: z.record(z.string(), z.any()).optional().describe("Values for the model's parameters."),
       sort: z
@@ -144,10 +146,90 @@ export const registerSemanticQueryTool: ToolRegister = (server) => {
         const first = await svc.semanticQuery(project, question as SemanticQueryRequest, limits.options);
         const page = await untilRows(svc, project, first, limits.options, limits.waitMs, started);
         reportProgress({ progress: 100, total: 100 });
-        const asked = { statement: first.statement, reference: first.reference };
+        const asked = { statement: first.statement, reference: first.reference, ...(first.rollup ? { rollup: first.rollup } : {}) };
         return text({ ...asked, ...pageResult(page, limits, asked) });
       } catch (error) {
         handleToolError(error, log, { tool: "peaka_semantic_query" });
+      }
+    },
+  });
+};
+
+/** The statement a question becomes, and which rollup would answer it, without running it. */
+export const registerCompileSemanticQueryTool: ToolRegister = (server) => {
+  server.addTool({
+    name: "peaka_compile_semantic_query",
+    description: `Checks a semantic question without running it: takes the same arguments as peaka_semantic_query and answers with the SQL statement it becomes, the explore's reference, and rollup: which pre-aggregated table would answer it (rollup.used), or why each candidate does not fit (rollup.candidates[].reason, e.g. DIMENSION_NOT_KEPT, FILTER_FIELD_NOT_KEPT, NOT_READABLE). A question the model cannot answer is refused as peaka_semantic_query refuses it. Use it to check a question, or to see why an answer is slow.
+
+    ${PROJECT_ID_HINT}`,
+    annotations: { title: "Compile Semantic Query", readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    parameters: z.object({
+      projectId: projectId(),
+      catalogId: catalogId(),
+      model: model(),
+      explore: z.string().describe("The explore to ask."),
+      metrics: z.array(z.string()).optional(),
+      dimensions: z.array(dimension()).optional(),
+      filters: z.record(z.string(), z.any()).optional(),
+      segments: z.array(z.string()).optional(),
+      having: z.record(z.string(), z.any()).optional(),
+      parameters: z.record(z.string(), z.any()).optional(),
+      sort: z.array(z.object({ field: z.string(), direction: z.enum(["asc", "desc"]).optional() })).optional(),
+      limit: z.number().int().min(1).max(100_000).optional(),
+      totals: z.enum(["none", "rollup", "grand"]).optional(),
+      pivot: z.object({ field: z.string(), values: z.array(z.string()).optional() }).optional(),
+    }),
+    execute: async (args, { log, session }) => {
+      try {
+        const { projectId: project, ...question } = args;
+        return text(await resolveService(session).compileSemanticQuery(project, question as SemanticQueryRequest));
+      } catch (error) {
+        handleToolError(error, log, { tool: "peaka_compile_semantic_query" });
+      }
+    },
+  });
+};
+
+/** A model's rollups and whether each one is built and read now. */
+export const registerListSemanticRollupsTool: ToolRegister = (server) => {
+  server.addTool({
+    name: "peaka_list_semantic_rollups",
+    description: `Lists the rollups of a semantic catalog's models: tables Peaka keeps pre-aggregated for an explore, at given breakdowns and metrics, so questions they fit are answered from them instead of the sources. Each has its explore, dimensions (a time dimension as dataset.field:grain), metrics, refresh schedule (cron, refreshKey), and ready: whether questions it fits are answered from it now. notReadyReason says why not (not built yet, read live because a row rule applies to its sources); those questions are computed from the sources meanwhile, with the same answer.
+
+    ${PROJECT_ID_HINT}`,
+    annotations: { title: "List Semantic Rollups", readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    parameters: z.object({ projectId: projectId(), catalogId: catalogId() }),
+    execute: async (args, { log, session }) => {
+      try {
+        return text(await resolveService(session).listSemanticRollups(args.projectId, args.catalogId));
+      } catch (error) {
+        handleToolError(error, log, { tool: "peaka_list_semantic_rollups" });
+      }
+    },
+  });
+};
+
+/** An Apache Ossie document read into a draft model; nothing is stored. */
+export const registerImportSemanticOssieTool: ToolRegister = (server) => {
+  server.addTool({
+    name: "peaka_import_semantic_ossie",
+    description: `Reads an Apache Ossie semantic model document (YAML or JSON, from Peaka or another tool) into a Peaka model document. Nothing is stored: the answer is the draft model, untranslated (what did not come across: other vendors' extensions, dialects Peaka does not read) and problems (what saving would refuse). Read both, show them to the user, then validate and save the model like any draft.
+
+    ${PROJECT_ID_HINT}`,
+    annotations: { title: "Import Ossie Model", readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    parameters: z.object({
+      projectId: projectId(),
+      document: z.string().describe("The Ossie document, as YAML or JSON text."),
+      name: z.string().optional().describe("Model name when the document has none."),
+      catalog: z.string().optional().describe("Catalog to read two-part sources (schema.table) in."),
+      format: z.enum(["json", "yaml"]).optional().describe("Format of the returned model (default json)."),
+    }),
+    execute: async (args, { log, session }) => {
+      try {
+        const { projectId: project, document, ...options } = args;
+        return text(await resolveService(session).importSemanticOssie(project, document, options));
+      } catch (error) {
+        handleToolError(error, log, { tool: "peaka_import_semantic_ossie" });
       }
     },
   });
@@ -157,14 +239,14 @@ export const registerSemanticQueryTool: ToolRegister = (server) => {
 export const registerValidateSemanticModelTool: ToolRegister = (server) => {
   server.addTool({
     name: "peaka_validate_semantic_model",
-    description: `Checks a semantic model document (the JSON a semantic catalog's model is written in: one model object or an array of them) against a semantic catalog and returns { valid, models, problems } with every problem found. Nothing is stored. Validate every draft before peaka_save_semantic_model; the problems name the key and what is wrong, so fix all of them and validate again. A valid model can still compute wrong numbers: peaka_get_semantic_model_guide says what to check.
+    description: `Checks a semantic model document (one model object or an array of them, as JSON, or the same as YAML text) against a semantic catalog and returns { valid, models, problems } with every problem found. Nothing is stored. Validate every draft before peaka_save_semantic_model; the problems name the key and what is wrong, so fix all of them and validate again. A valid model can still compute wrong numbers: peaka_get_semantic_model_guide says what to check.
 
     ${PROJECT_ID_HINT}`,
     annotations: { title: "Validate Semantic Model", readOnlyHint: true, openWorldHint: false, destructiveHint: false },
     parameters: z.object({
       projectId: projectId(),
       catalogId: catalogId(),
-      document: z.union([z.record(z.string(), z.any()), z.array(z.record(z.string(), z.any()))]).describe("The model document."),
+      document: documentSchema(),
     }),
     execute: async (args, { log, session }) => {
       try {
@@ -178,8 +260,8 @@ export const registerValidateSemanticModelTool: ToolRegister = (server) => {
 
 const documentSchema = () =>
   z
-    .union([z.record(z.string(), z.any()), z.array(z.record(z.string(), z.any()))])
-    .describe("The model document: one model object, or an array of them.");
+    .union([z.record(z.string(), z.any()), z.array(z.record(z.string(), z.any())), z.string()])
+    .describe("The model document: one model object or an array of them, or the same written as YAML text.");
 
 /** How to write a model: the workflow, the format, and the choices that are valid but give wrong numbers. */
 export const registerSemanticModelGuideTool: ToolRegister = (server) => {
@@ -216,13 +298,23 @@ export const registerGetSemanticModelTool: ToolRegister = (server) => {
   server.addTool({
     name: "peaka_get_semantic_model",
     description: `Returns the model document stored on a semantic catalog exactly as it was written (one model object or an array of them), or null when the catalog has no model yet. This is the document to change when editing a model: saving replaces it whole, so start from it rather than from peaka_describe_semantic_explore, which shows what the model publishes, not its source.
+    format: json (default); yaml, the same document as YAML text, which peaka_save_semantic_model also takes; ossie, one model as an Apache Ossie document for another tool ({ document, notes }: notes says what only Peaka reads), naming the model when the catalog has several.
 
     ${PROJECT_ID_HINT}`,
     annotations: { title: "Get Semantic Model", readOnlyHint: true, openWorldHint: false, destructiveHint: false },
-    parameters: z.object({ projectId: projectId(), catalogId: catalogId() }),
+    parameters: z.object({
+      projectId: projectId(),
+      catalogId: catalogId(),
+      format: z.enum(["json", "yaml", "ossie"]).optional(),
+      model: z.string().optional().describe("For ossie: the model to export when the catalog has several."),
+    }),
     execute: async (args, { log, session }) => {
       try {
-        return text(await resolveService(session).getSemanticModelDocument(args.projectId, args.catalogId));
+        const document = await resolveService(session).getSemanticModelDocument(args.projectId, args.catalogId, args.format, args.model);
+        if (typeof document === "string") {
+          return { content: [{ type: "text" as const, text: document }] };
+        }
+        return text(document);
       } catch (error) {
         handleToolError(error, log, { tool: "peaka_get_semantic_model" });
       }
@@ -234,7 +326,7 @@ export const registerGetSemanticModelTool: ToolRegister = (server) => {
 export const registerSaveSemanticModelTool: ToolRegister = (server) => {
   server.addTool({
     name: "peaka_save_semantic_model",
-    description: `Saves a semantic model document to a semantic catalog, replacing the document it had (every model in it). It is validated first and refused with every problem found; a saved model takes effect at once for everyone who queries the catalog. Answers with the model names it defines. Needs the permission to manage catalogs.
+    description: `Saves a semantic model document (JSON, or YAML text) to a semantic catalog, replacing the document it had (every model in it). It is validated first and refused with every problem found; a saved model takes effect at once for everyone who queries the catalog. Answers with the model names it defines. Needs the permission to manage catalogs.
 
     BEFORE RUNNING THIS TOOL:
       - Validate the document with peaka_validate_semantic_model until it is valid.
