@@ -1,9 +1,9 @@
 /** This server's version; also in package.json and manifest.json. */
-export const PEAKA_MCP_VERSION = "0.15.2";
+export const PEAKA_MCP_VERSION = "0.15.9";
 
 /**
  * Sent with every Partner API call. The gateway passes it on, and Query History shows
- * "Partner API · Peaka MCP 0.15.2" instead of axios's default agent.
+ * "Partner API · Peaka MCP 0.15.9" instead of axios's default agent.
  */
 export const PEAKA_MCP_USER_AGENT = `peaka-mcp-server/${PEAKA_MCP_VERSION}`;
 
