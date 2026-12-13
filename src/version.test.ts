@@ -6,7 +6,7 @@ const readJson = (file: string) =>
   JSON.parse(readFileSync(new URL(`../${file}`, import.meta.url), "utf8"));
 
 // The npm package, the MCP bundle and the version the server reports must agree;
-// the Drone npm-publish step also checks package.json against the release tag.
+// the npm-publish workflow also checks package.json against the release tag.
 describe("version", () => {
   it("is the same in package.json, manifest.json and constants.ts", () => {
     expect(readJson("package.json").version).toBe(PEAKA_MCP_VERSION);
