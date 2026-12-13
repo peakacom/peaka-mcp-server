@@ -64,36 +64,6 @@ steps:
     depends_on:
       - set-version
 
-  # Publishes the npm package @peaka/mcp-server-peaka on release tags (vX.Y.Z).
-  # Tags with a suffix (-onprem, -redhat_ubi, ...) are not published. The tag must
-  # match package.json, so a release cannot go out under a stale version.
-  - name: npm-publish
-    pull: always
-    image: node:24-alpine
-    environment:
-      NPM_TOKEN:
-        from_secret: NPM_TOKEN
-    commands:
-      - |
-        PKG_VERSION=$$(node -p "require('./package.json').version")
-        if [ "$${DRONE_TAG#v}" != "$${PKG_VERSION}" ]; then
-          echo "Tag $${DRONE_TAG} does not match package.json version $${PKG_VERSION}"
-          exit 1
-        fi
-      - echo "//registry.npmjs.org/:_authToken=$${NPM_TOKEN}" > ~/.npmrc
-      - npm ci
-      - npm test
-      - npm run build
-      - npm publish --access public
-    when:
-      event:
-        - tag
-      ref:
-        include:
-          - refs/tags/v*
-        exclude:
-          - refs/tags/v*-*
-
   - name: deploy
     pull: always
     image: code2io/ci-deploy:${deploy_plugin_ver}
