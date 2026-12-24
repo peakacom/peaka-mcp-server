@@ -24,6 +24,7 @@ describe("query pages (CUS-79)", () => {
       columns: [{ name: "status", type: "varchar(12)" }, { name: "n", type: "bigint" }],
       rows: [["Completed", "42"], [null, "7"]],
       returnedRows: 2,
+      complete: true,
     });
   });
 
@@ -38,6 +39,8 @@ describe("query pages (CUS-79)", () => {
   it("says a run with no rows yet is still running", () => {
     const result = pageResult(page({ data: [], nextUri: NEXT }));
     expect(result.running).toBe(true);
+    expect(result.complete).toBe(false);
+    expect(result.note).toContain("not an empty result");
     expect(result.note).toContain("still running");
   });
 
@@ -115,5 +118,43 @@ describe("query pages (CUS-79)", () => {
     expect(result.nextUri).toBe(NEXT);
     expect(read).not.toHaveBeenCalled();
     expect(pageResult(result).running).toBe(true);
+  });
+});
+
+describe("pageResult with governance (DEV-4250)", () => {
+  const governed = {
+    queryId: "q1",
+    columns: [{ columnName: "segment", dataType: "varchar" }],
+    data: [["Consumer"]],
+    governance: {
+      rowsLimited: ["oracle.telco.kpi"],
+      masked: [{ table: "oracle.telco.kpi", column: "msisdn", effect: "NULL" }],
+      note: "from the API",
+    },
+  };
+
+  it("tells the model the rows are limited and masked values are hidden, and keeps the names", () => {
+    const result = pageResult(governed);
+    expect(result.complete).toBe(true);
+    expect(result.governance).toEqual({
+      rowsLimited: ["oracle.telco.kpi"],
+      masked: [{ table: "oracle.telco.kpi", column: "msisdn", effect: "NULL" }],
+      note: undefined,
+    });
+    expect(result.note).toContain("covers only the rows you may see");
+    expect(result.note).toContain("do not conclude that a value, group or segment missing here does not exist");
+    expect(result.note).toContain("oracle.telco.kpi.msisdn");
+    expect(result.note).toContain("not empty or missing");
+  });
+
+  it("says an unreadable governance may limit the answer", () => {
+    const result = pageResult({ ...governed, governance: { unavailable: true } });
+    expect(result.note).toContain("could not be read");
+  });
+
+  it("says nothing without governance", () => {
+    const result = pageResult({ ...governed, governance: undefined });
+    expect(result.governance).toBeUndefined();
+    expect(result.note).toBeUndefined();
   });
 });

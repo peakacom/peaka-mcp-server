@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "peaka-mcp-server",
   "display_name": "Peaka",
-  "version": "0.15.2",
+  "version": "0.15.9",
   "description": "MCP server for querying Peaka data using natural language and SQL",
   "author": {
     "name": "Peaka"
@@ -148,6 +148,42 @@
     {
       "name": "peaka_delete_semantic_table",
       "description": "Delete a semantic table from a semantic catalog. Requires projectId, catalogId, and tableId. The underlying saved query is not affected."
+    },
+    {
+      "name": "peaka_list_semantic_models",
+      "description": "List the project's semantic models: catalogs, models and the explores each offers."
+    },
+    {
+      "name": "peaka_describe_semantic_explore",
+      "description": "Describe an explore of a semantic model (or the whole model): metrics, dimensions with their time grains, parameters, descriptions."
+    },
+    {
+      "name": "peaka_list_semantic_questions",
+      "description": "List the saved questions of the project's semantic models, each as the SQL statement that asks it."
+    },
+    {
+      "name": "peaka_semantic_query",
+      "description": "Ask an explore of a semantic model a structured question (metrics, dimensions, filters, sort, limit); returns the statement Peaka ran and the first page of rows."
+    },
+    {
+      "name": "peaka_validate_semantic_model",
+      "description": "Check a semantic model document against a semantic catalog without storing it."
+    },
+    {
+      "name": "peaka_get_semantic_model_guide",
+      "description": "How to write a Peaka semantic model: workflow, format, and checks that its metrics give the right numbers."
+    },
+    {
+      "name": "peaka_get_semantic_model_template",
+      "description": "A complete example semantic model document. Requires projectId."
+    },
+    {
+      "name": "peaka_get_semantic_model",
+      "description": "The model document stored on a semantic catalog, as written. Requires projectId and catalogId."
+    },
+    {
+      "name": "peaka_save_semantic_model",
+      "description": "Save a model document to a semantic catalog, replacing the stored one; validated first. Requires projectId, catalogId and document."
     },
     {
       "name": "peaka_refresh_project_metadata",

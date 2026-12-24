@@ -43,6 +43,9 @@ import {
   ProjectTableList,
   ScopeDescriptions,
   MetadataLevel,
+  SemanticQueryRequest,
+  SemanticQueryPage,
+  SemanticModelFormat,
 } from "./types";
 import {
   CREATE_CACHE_URL_TEMPLATE,
@@ -84,6 +87,18 @@ import {
   QUERY_TABLE_METADATA_URL_TEMPLATE,
   REFRESH_PROJECT_METADATA_URL_TEMPLATE,
   TRANSPILE_TRINO_SQL_URL_TEMPLATE,
+  SEMANTIC_MODELS_URL_TEMPLATE,
+  SEMANTIC_MODEL_DEFINITION_URL_TEMPLATE,
+  SEMANTIC_EXPLORE_DEFINITION_URL_TEMPLATE,
+  SEMANTIC_QUESTIONS_URL_TEMPLATE,
+  SEMANTIC_QUERY_URL_TEMPLATE,
+  SEMANTIC_COMPILE_URL_TEMPLATE,
+  SEMANTIC_MODEL_VALIDATE_URL_TEMPLATE,
+  SEMANTIC_MODEL_DOCUMENT_URL_TEMPLATE,
+  SEMANTIC_MODEL_TEMPLATE_URL_TEMPLATE,
+  SEMANTIC_ROLLUPS_URL_TEMPLATE,
+  SEMANTIC_MODEL_OSSIE_URL_TEMPLATE,
+  SEMANTIC_OSSIE_IMPORT_URL_TEMPLATE,
 } from "./constants";
 
 export interface APIServiceOptions {
@@ -421,6 +436,112 @@ export class APIService {
     return response.data;
   }
 
+  /** The project's semantic catalogs, their models and the explores each model offers. */
+  public async listSemanticModels(projectId: string, catalogId?: string): Promise<unknown> {
+    const response = await this.axiosInstance.get(SEMANTIC_MODELS_URL_TEMPLATE({ projectId }), {
+      params: catalogId ? { catalogId } : undefined,
+    });
+    return response.data;
+  }
+
+  /** One model's definition, or one explore's when explore is given (the connector's semantic.definition). */
+  public async describeSemantic(projectId: string, catalogId: string, model: string, explore?: string): Promise<unknown> {
+    const url = explore
+      ? SEMANTIC_EXPLORE_DEFINITION_URL_TEMPLATE({ projectId, catalogId, model, explore })
+      : SEMANTIC_MODEL_DEFINITION_URL_TEMPLATE({ projectId, catalogId, model });
+    const response = await this.axiosInstance.get(url);
+    return response.data;
+  }
+
+  /** The saved questions of the project's models, each as the statement that asks it. */
+  public async listSemanticQuestions(projectId: string, filter: { catalogId?: string; model?: string }): Promise<unknown> {
+    const params = Object.fromEntries(Object.entries(filter).filter(([, value]) => value));
+    const response = await this.axiosInstance.get(SEMANTIC_QUESTIONS_URL_TEMPLATE({ projectId }), { params });
+    return response.data;
+  }
+
+  /** Asks a structured question; answers with its first page (COMPACT) and the statement it was asked as. */
+  public async semanticQuery(projectId: string, body: SemanticQueryRequest, options: QueryPageOptions): Promise<SemanticQueryPage> {
+    const response = await this.axiosInstance.post<SemanticQueryPage>(SEMANTIC_QUERY_URL_TEMPLATE({ projectId }), body, {
+      params: { format: "COMPACT", ...options },
+    });
+    return response.data;
+  }
+
+  /** The statement a structured question becomes, checked against the model; nothing runs. */
+  public async compileSemanticQuery(projectId: string, body: SemanticQueryRequest): Promise<unknown> {
+    const response = await this.axiosInstance.post(SEMANTIC_COMPILE_URL_TEMPLATE({ projectId }), body);
+    return response.data;
+  }
+
+  /** Every problem of a model document, without storing it. A string is sent as YAML. */
+  public async validateSemanticModel(projectId: string, catalogId: string, document: unknown): Promise<unknown> {
+    const response = await this.axiosInstance.post(SEMANTIC_MODEL_VALIDATE_URL_TEMPLATE({ projectId, catalogId }), document,
+      documentOptions(document));
+    return response.data;
+  }
+
+  /**
+   * The model document stored on a semantic catalog, as it was written; null when it has none. yaml answers the
+   * same tree as YAML text, ossie an Apache Ossie export of one model ({ document, notes, ... }).
+   */
+  public async getSemanticModelDocument(
+    projectId: string,
+    catalogId: string,
+    format: SemanticModelFormat = "json",
+    model?: string
+  ): Promise<unknown> {
+    if (format === "ossie") {
+      const response = await this.axiosInstance.get(SEMANTIC_MODEL_OSSIE_URL_TEMPLATE({ projectId, catalogId }), {
+        params: model ? { model } : undefined,
+      });
+      return response.data;
+    }
+    if (format === "yaml") {
+      const response = await this.axiosInstance.get(SEMANTIC_MODEL_DOCUMENT_URL_TEMPLATE({ projectId, catalogId }), {
+        params: { format: "yaml" },
+        responseType: "text",
+        transformResponse: (data) => data,
+      });
+      return response.data;
+    }
+    const response = await this.axiosInstance.get(SEMANTIC_MODEL_DOCUMENT_URL_TEMPLATE({ projectId, catalogId }));
+    return response.data ?? null;
+  }
+
+  /** The rollups of a semantic catalog's models, and whether each is read now. */
+  public async listSemanticRollups(projectId: string, catalogId: string): Promise<unknown> {
+    const response = await this.axiosInstance.get(SEMANTIC_ROLLUPS_URL_TEMPLATE({ projectId, catalogId }));
+    return response.data;
+  }
+
+  /** An Apache Ossie document read into a draft model document; nothing is stored. */
+  public async importSemanticOssie(
+    projectId: string,
+    document: string,
+    options: { name?: string; catalog?: string; format?: "json" | "yaml" }
+  ): Promise<unknown> {
+    const params = Object.fromEntries(Object.entries(options).filter(([, value]) => value));
+    const response = await this.axiosInstance.post(SEMANTIC_OSSIE_IMPORT_URL_TEMPLATE({ projectId }), document, {
+      params,
+      headers: { "Content-Type": "application/yaml" },
+    });
+    return response.data;
+  }
+
+  /** A complete starter model document from the model library the service validates with. */
+  public async getSemanticModelTemplate(projectId: string): Promise<unknown> {
+    const response = await this.axiosInstance.get(SEMANTIC_MODEL_TEMPLATE_URL_TEMPLATE({ projectId }));
+    return response.data;
+  }
+
+  /** Replaces a semantic catalog's model document; refused with every problem when it is not valid. */
+  public async saveSemanticModel(projectId: string, catalogId: string, document: unknown): Promise<unknown> {
+    const response = await this.axiosInstance.put(SEMANTIC_MODEL_DOCUMENT_URL_TEMPLATE({ projectId, catalogId }), document,
+      documentOptions(document));
+    return response.data;
+  }
+
   public async createSemanticCatalog(
     projectId: string,
     body: CreateSemanticCatalogRequest
@@ -703,3 +824,8 @@ export class APIService {
 /** Adds a description only when one is written, so an undescribed catalog or schema costs no tokens. */
 const withDescription = <T extends object>(item: T, description: string | undefined): T =>
   description ? { ...item, description } : item;
+
+/** A model document written as text is YAML (JSON is YAML too); an object or array is sent as JSON. */
+function documentOptions(document: unknown) {
+  return typeof document === "string" ? { headers: { "Content-Type": "application/yaml" } } : undefined;
+}

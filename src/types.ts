@@ -440,6 +440,16 @@ export interface QueryPage {
   tables?: QueryReadTable[];
   /** The next page; absent on the last one. */
   nextUri?: string;
+  /** What an access rule did to the answer for this caller; absent when nothing (DEV-4250). */
+  governance?: QueryGovernance;
+}
+
+/** Tables whose rows an access rule limited and columns that read masked, by name only; never a rule or a value. */
+export interface QueryGovernance {
+  rowsLimited?: string[];
+  masked?: { table: string; column: string; effect: string }[];
+  unavailable?: boolean;
+  note?: string;
 }
 
 /** How a page is asked for: rows at most, about this many bytes at most, seconds to wait for rows. */
@@ -485,3 +495,39 @@ export type MetadataRefreshStatus =
 export interface MetadataRefreshStatusResponse {
   status: MetadataRefreshStatus;
 }
+
+/** A question to one explore of a semantic model, as the Partner API takes it. */
+export interface SemanticQueryRequest {
+  catalogId?: string;
+  catalog?: string;
+  model: string;
+  explore: string;
+  metrics?: string[];
+  dimensions?: (string | { field: string; grain?: string })[];
+  filters?: Record<string, unknown>;
+  segments?: string[];
+  having?: Record<string, unknown>;
+  parameters?: Record<string, unknown>;
+  sort?: { field: string; direction?: "asc" | "desc" }[];
+  limit?: number;
+  totals?: "none" | "rollup" | "grand";
+  pivot?: { field: string; values?: string[] };
+}
+
+/** The first page of a semantic question's run, with the statement it was asked as. */
+export interface SemanticQueryPage extends QueryPage {
+  statement?: string;
+  reference?: string;
+  /** Which rollup answered the question (used), or none, and why each candidate did or did not fit. */
+  rollup?: SemanticRollupDecision;
+}
+
+export interface SemanticRollupDecision {
+  model: string;
+  explore: string;
+  used?: string | null;
+  candidates?: { rollup: string; reason: string; detail?: string | null }[];
+}
+
+/** A model document format: the stored JSON, the same tree in YAML, or an Apache Ossie export. */
+export type SemanticModelFormat = "json" | "yaml" | "ossie";
