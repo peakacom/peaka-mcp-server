@@ -121,21 +121,38 @@ describe("semantic model tools", () => {
   });
 
   it("reads the stored document and the template, and saves only for a writable session", async () => {
-    const getSemanticModelDocument = vi.fn().mockResolvedValue(null);
+    const getSemanticModelDocument = vi.fn().mockResolvedValue({ document: null });
     const getSemanticModelTemplate = vi.fn().mockResolvedValue({ name: "my_model" });
-    const saveSemanticModel = vi.fn().mockResolvedValue(["m"]);
+    const saveSemanticModel = vi.fn().mockResolvedValue({ models: ["m"] });
     const document = [{ name: "m", datasets: [] }];
 
     expect(await call(registerGetSemanticModelTool, { projectId: "p", catalogId: "13" }, { getSemanticModelDocument })).toBeNull();
     expect(getSemanticModelDocument).toHaveBeenCalledWith("p", "13", undefined, undefined);
     expect(await call(registerSemanticModelTemplateTool, { projectId: "p" }, { getSemanticModelTemplate })).toEqual({ name: "my_model" });
     expect(await call(registerSaveSemanticModelTool, { projectId: "p", catalogId: "13", document }, { saveSemanticModel })).toEqual(["m"]);
-    expect(saveSemanticModel).toHaveBeenCalledWith("p", "13", document);
+    expect(saveSemanticModel).toHaveBeenCalledWith("p", "13", document, undefined);
 
     const save = tool(registerSaveSemanticModelTool);
     expect(save.annotations.destructiveHint).toBe(true);
     expect(save.canAccess({ readonly: true })).toBe(false);
     expect(save.canAccess({ readonly: false })).toBe(true);
+  });
+
+  it("gives the stored document's revision apart from the document, and saves against it", async () => {
+    const context = { log: { error() {} }, session: {}, reportProgress() {} };
+    const texts = (answer: any) => answer.content.map((part: { text: string }) => part.text);
+
+    mocks.resolve.mockReturnValue({ getSemanticModelDocument: vi.fn().mockResolvedValue({ document: { name: "m" }, revision: '"r1"' }) });
+    expect(texts(await tool(registerGetSemanticModelTool).execute({ projectId: "p", catalogId: "13" }, context)))
+      .toEqual(['{"name":"m"}', 'revision: "r1"']);
+
+    const saveSemanticModel = vi.fn().mockResolvedValue({ models: ["m"], revision: '"r2"' });
+    mocks.resolve.mockReturnValue({ saveSemanticModel });
+    const save = tool(registerSaveSemanticModelTool);
+    expect(texts(await save.execute({ projectId: "p", catalogId: "13", document: { name: "m" }, revision: '"r1"' }, context)))
+      .toEqual(['["m"]', 'revision: "r2"']);
+    expect(saveSemanticModel).toHaveBeenCalledWith("p", "13", { name: "m" }, '"r1"');
+    expect(save.description).toContain("always pass revision");
   });
 
   it("hands out the guide without calling Peaka", async () => {
@@ -181,7 +198,7 @@ describe("semantic rollups, segments and formats", () => {
   });
 
   it("answers a YAML document as text and reads an Ossie document in", async () => {
-    const getSemanticModelDocument = vi.fn().mockResolvedValue("name: m\ndatasets: []\n");
+    const getSemanticModelDocument = vi.fn().mockResolvedValue({ document: "name: m\ndatasets: []\n" });
     mocks.resolve.mockReturnValue({ getSemanticModelDocument });
     const answer = await tool(registerGetSemanticModelTool).execute({ projectId: "p", catalogId: "13", format: "yaml" },
       { log: { error() {} }, session: {}, reportProgress() {} });

@@ -27,6 +27,8 @@ Every project-scoped tool takes a `projectId` argument. If the MCP client does n
   - List every golden SQL (question/SQL pair) saved in the project, with its id. Reads the stored pairs as they are, without the embedding model.
 - `peaka_execute_sql_query`
   - Runs the given sql query on Peaka and returns its first page: up to 500 rows that fit one answer, and a cursor for `peaka_read_query_page` when more rows follow.
+- `peaka_list_project_tables`
+  - List every table of the project, or of one catalog or schema, one line each: name, cache state, description, column names and joins. The start for a data question.
 - `peaka_search_relevant_tables`
   - Find up to 10 candidate tables for a question, with current accessible columns, descriptions and index coverage. Start here for data questions, then fetch metadata for the relevant scope. When the index is unavailable or results are unhelpful, use catalog/schema/table discovery. Requires the gateway's `/metadata/{projectId}/relevant-tables` endpoint; it does not execute SQL or rebuild the index.
 - `peaka_get_project_metadata`
@@ -93,6 +95,12 @@ Every project-scoped tool takes a `projectId` argument. If the MCP client does n
   - List the models' saved questions, each as the SQL statement that asks it.
 - `peaka_semantic_query`
   - Ask an explore a structured question (metrics, dimensions, filters, sort, limit); Peaka writes and runs the statement as the caller and returns it with the first page of rows. Refusals keep their semantic codes.
+- `peaka_compile_semantic_query`
+  - The SQL statement a structured question becomes and which rollup would answer it, without running it.
+- `peaka_list_semantic_rollups`
+  - List a semantic catalog's rollups (pre-aggregated tables) and whether questions they fit are answered from them now.
+- `peaka_import_semantic_ossie`
+  - Read an Apache Ossie document into a draft model document; nothing is stored.
 - `peaka_validate_semantic_model`
   - Check a semantic model document against a semantic catalog without storing it.
 - `peaka_get_semantic_model_guide`
@@ -100,9 +108,9 @@ Every project-scoped tool takes a `projectId` argument. If the MCP client does n
 - `peaka_get_semantic_model_template`
   - A complete example model document from the model library Peaka validates with.
 - `peaka_get_semantic_model`
-  - The model document stored on a semantic catalog, as written: the document to edit.
+  - The model document stored on a semantic catalog, as written: the document to edit, with its revision.
 - `peaka_save_semantic_model`
-  - Save a model document to a semantic catalog, replacing the stored one. Validated first; needs the permission to manage catalogs. Not available in read-only mode.
+  - Save a model document to a semantic catalog, replacing the stored one. Validated first; with the `revision` the document was read at, refused when someone saved the model since; needs the permission to manage catalogs. Not available in read-only mode.
 - `peaka_refresh_project_metadata`
   - Refresh project metadata for a specific catalog. Long-running; triggers the refresh and polls for completion.
 - `peaka_get_metadata_refresh_status`

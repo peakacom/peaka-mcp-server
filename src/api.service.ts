@@ -483,19 +483,20 @@ export class APIService {
 
   /**
    * The model document stored on a semantic catalog, as it was written; null when it has none. yaml answers the
-   * same tree as YAML text, ossie an Apache Ossie export of one model ({ document, notes, ... }).
+   * same tree as YAML text, ossie an Apache Ossie export of one model ({ document, notes, ... }). The revision is
+   * the stored document's (its ETag), which a save is sent back with; an Ossie export has none.
    */
   public async getSemanticModelDocument(
     projectId: string,
     catalogId: string,
     format: SemanticModelFormat = "json",
     model?: string
-  ): Promise<unknown> {
+  ): Promise<{ document: unknown; revision?: string }> {
     if (format === "ossie") {
       const response = await this.axiosInstance.get(SEMANTIC_MODEL_OSSIE_URL_TEMPLATE({ projectId, catalogId }), {
         params: model ? { model } : undefined,
       });
-      return response.data;
+      return { document: response.data };
     }
     if (format === "yaml") {
       const response = await this.axiosInstance.get(SEMANTIC_MODEL_DOCUMENT_URL_TEMPLATE({ projectId, catalogId }), {
@@ -503,10 +504,10 @@ export class APIService {
         responseType: "text",
         transformResponse: (data) => data,
       });
-      return response.data;
+      return { document: response.data, revision: revisionOf(response) };
     }
     const response = await this.axiosInstance.get(SEMANTIC_MODEL_DOCUMENT_URL_TEMPLATE({ projectId, catalogId }));
-    return response.data ?? null;
+    return { document: response.data ?? null, revision: revisionOf(response) };
   }
 
   /** The rollups of a semantic catalog's models, and whether each is read now. */
@@ -535,11 +536,20 @@ export class APIService {
     return response.data;
   }
 
-  /** Replaces a semantic catalog's model document; refused with every problem when it is not valid. */
-  public async saveSemanticModel(projectId: string, catalogId: string, document: unknown): Promise<unknown> {
-    const response = await this.axiosInstance.put(SEMANTIC_MODEL_DOCUMENT_URL_TEMPLATE({ projectId, catalogId }), document,
-      documentOptions(document));
-    return response.data;
+  /**
+   * Replaces a semantic catalog's model document; refused with every problem when it is not valid, and with a conflict
+   * when a revision is given and someone saved the model since.
+   */
+  public async saveSemanticModel(
+    projectId: string,
+    catalogId: string,
+    document: unknown,
+    revision?: string
+  ): Promise<{ models: unknown; revision?: string }> {
+    const response = await this.axiosInstance.put(SEMANTIC_MODEL_DOCUMENT_URL_TEMPLATE({ projectId, catalogId }), document, {
+      headers: { ...documentOptions(document)?.headers, ...(revision ? { "If-Match": quotedETag(revision) } : {}) },
+    });
+    return { models: response.data, revision: revisionOf(response) };
   }
 
   public async createSemanticCatalog(
@@ -824,6 +834,15 @@ export class APIService {
 /** Adds a description only when one is written, so an undescribed catalog or schema costs no tokens. */
 const withDescription = <T extends object>(item: T, description: string | undefined): T =>
   description ? { ...item, description } : item;
+
+/** The document's revision: its ETag, as it is sent back in If-Match. */
+const revisionOf = (response: AxiosResponse): string | undefined => {
+  const etag = response.headers?.etag;
+  return typeof etag === "string" && etag ? etag : undefined;
+};
+
+/** An entity tag is quoted; a model may hand the revision back without its quotes. */
+const quotedETag = (revision: string): string => (/^(W\/)?"/.test(revision) ? revision : `"${revision}"`);
 
 /** A model document written as text is YAML (JSON is YAML too); an object or array is sent as JSON. */
 function documentOptions(document: unknown) {
