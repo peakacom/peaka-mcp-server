@@ -129,7 +129,9 @@ export const parseCursor = (cursor: string): { queryId: string; page: string } |
  * Follows a run until it has rows or ends, up to [waitMs] from when the call started (the connection's timeout less a
  * margin, CUS-79): the Partner API answers a run still working with no rows and a nextUri, which is read again here
  * rather than handed to the model. A query that needs longer is answered with running and its cursor, and the model
- * reads on with peaka_read_query_page; the old blocking execute failed with a timeout instead.
+ * reads on with peaka_read_query_page; the old blocking execute failed with a timeout instead. Only the run's first
+ * page names the tables it reads and how, so they are kept for the page answered with: without them a slow live read
+ * would be taken for the whole table.
  */
 export const untilRows = async (
   svc: APIService,
@@ -145,10 +147,11 @@ export const untilRows = async (
     if (page.data?.length || !page.nextUri || left < 1_000) return page;
     const at = parseCursor(cursorOf(page.nextUri) ?? "");
     if (!at) return page;
-    page = await svc.readQueryPage(projectId, at.queryId, at.page, {
+    const next = await svc.readQueryPage(projectId, at.queryId, at.page, {
       ...options,
       maxWait: Math.min(options.maxWait, Math.floor(left / 1000)),
     });
+    page = next.tables?.length ? next : { ...next, tables: page.tables };
   }
 };
 

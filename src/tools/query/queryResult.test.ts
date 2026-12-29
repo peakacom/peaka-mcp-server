@@ -112,6 +112,15 @@ describe("query pages (CUS-79)", () => {
     expect(result.note).toContain("select fewer columns");
   });
 
+  it("still says a slow run read a table live when its rows came on a later page", async () => {
+    const tables = [{ table: "stripe.payment.charges", cache: "live" }];
+    const read = vi.fn().mockResolvedValueOnce(page({ data: [], nextUri: NEXT })).mockResolvedValueOnce(page());
+    const result = pageResult(await untilRows({ readQueryPage: read } as any, "P1", page({ data: [], nextUri: NEXT, tables })));
+    expect(result.returnedRows).toBe(2);
+    expect(result.tables).toEqual(tables);
+    expect(result.note).toContain("stripe.payment.charges was read live");
+  });
+
   it("answers a run still without rows with its cursor before the connection's timeout", async () => {
     const read = vi.fn().mockResolvedValue(page({ data: [], nextUri: NEXT }));
     const result = await untilRows({ readQueryPage: read } as any, "P1", page({ data: [], nextUri: NEXT }), PAGE_OPTIONS, 5_000, Date.now() - 4_500);
