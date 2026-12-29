@@ -9,6 +9,14 @@ import type { SemanticQueryRequest } from "../../types";
 
 const text = (value: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(value) }] });
 
+/** An answer about the stored document, and its revision as a text of its own: the document stays exactly as written. */
+const withRevision = (value: unknown, revision: string | undefined) => ({
+  content: [
+    { type: "text" as const, text: typeof value === "string" ? value : JSON.stringify(value) },
+    ...(revision ? [{ type: "text" as const, text: `revision: ${revision}` }] : []),
+  ],
+});
+
 const projectId = () => z.string().describe("The Peaka project ID to run against.");
 const catalogId = () => z.string().describe("The semantic catalog's id, as peaka_list_semantic_models lists it.");
 const model = () => z.string().describe("The model's name inside the catalog.");
@@ -297,7 +305,7 @@ export const registerSemanticModelTemplateTool: ToolRegister = (server) => {
 export const registerGetSemanticModelTool: ToolRegister = (server) => {
   server.addTool({
     name: "peaka_get_semantic_model",
-    description: `Returns the model document stored on a semantic catalog exactly as it was written (one model object or an array of them), or null when the catalog has no model yet. This is the document to change when editing a model: saving replaces it whole, so start from it rather than from peaka_describe_semantic_explore, which shows what the model publishes, not its source.
+    description: `Returns the model document stored on a semantic catalog exactly as it was written (one model object or an array of them), or null when the catalog has no model yet. This is the document to change when editing a model: saving replaces it whole, so start from it rather than from peaka_describe_semantic_explore, which shows what the model publishes, not its source. The revision that follows the document is what peaka_save_semantic_model takes as revision.
     format: json (default); yaml, the same document as YAML text, which peaka_save_semantic_model also takes; ossie, one model as an Apache Ossie document for another tool ({ document, notes }: notes says what only Peaka reads), naming the model when the catalog has several.
 
     ${PROJECT_ID_HINT}`,
@@ -310,11 +318,8 @@ export const registerGetSemanticModelTool: ToolRegister = (server) => {
     }),
     execute: async (args, { log, session }) => {
       try {
-        const document = await resolveService(session).getSemanticModelDocument(args.projectId, args.catalogId, args.format, args.model);
-        if (typeof document === "string") {
-          return { content: [{ type: "text" as const, text: document }] };
-        }
-        return text(document);
+        const { document, revision } = await resolveService(session).getSemanticModelDocument(args.projectId, args.catalogId, args.format, args.model);
+        return withRevision(document, revision);
       } catch (error) {
         handleToolError(error, log, { tool: "peaka_get_semantic_model" });
       }
@@ -326,7 +331,8 @@ export const registerGetSemanticModelTool: ToolRegister = (server) => {
 export const registerSaveSemanticModelTool: ToolRegister = (server) => {
   server.addTool({
     name: "peaka_save_semantic_model",
-    description: `Saves a semantic model document (JSON, or YAML text) to a semantic catalog, replacing the document it had (every model in it). It is validated first and refused with every problem found; a saved model takes effect at once for everyone who queries the catalog. Answers with the model names it defines. Needs the permission to manage catalogs.
+    description: `Saves a semantic model document (JSON, or YAML text) to a semantic catalog, replacing the document it had (every model in it). It is validated first and refused with every problem found; a saved model takes effect at once for everyone who queries the catalog. Answers with the model names it defines and the new revision. Needs the permission to manage catalogs.
+    When changing a stored model, always pass revision, as peaka_get_semantic_model gave it: the save is refused with a conflict if someone saved the model since, and without it their change is overwritten. On a conflict read the document again and make the change on it.
 
     BEFORE RUNNING THIS TOOL:
       - Validate the document with peaka_validate_semantic_model until it is valid.
@@ -337,10 +343,16 @@ export const registerSaveSemanticModelTool: ToolRegister = (server) => {
     ${PROJECT_ID_HINT}`,
     annotations: { title: "Save Semantic Model", readOnlyHint: false, openWorldHint: false, destructiveHint: true },
     canAccess: requireWrite,
-    parameters: z.object({ projectId: projectId(), catalogId: catalogId(), document: documentSchema() }),
+    parameters: z.object({
+      projectId: projectId(),
+      catalogId: catalogId(),
+      document: documentSchema(),
+      revision: z.string().optional().describe("The revision peaka_get_semantic_model gave with the document this one was made from. Leave it out only for a catalog without a model."),
+    }),
     execute: async (args, { log, session }) => {
       try {
-        return text(await resolveService(session).saveSemanticModel(args.projectId, args.catalogId, args.document));
+        const saved = await resolveService(session).saveSemanticModel(args.projectId, args.catalogId, args.document, args.revision);
+        return withRevision(saved.models, saved.revision);
       } catch (error) {
         handleToolError(error, log, { tool: "peaka_save_semantic_model" });
       }

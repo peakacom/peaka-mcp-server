@@ -99,3 +99,34 @@ describe("APIService catalog and schema listings", () => {
     expect(await svc.listCatalogs("P")).toEqual(catalogs);
   });
 });
+
+describe("APIService semantic model revisions", () => {
+  const service = (headers: Record<string, string>, data: unknown) => {
+    const svc = new APIService({ accessToken: "t" });
+    const sent: Record<string, string>[] = [];
+    Object.assign((svc as unknown as { axiosInstance: object }).axiosInstance, {
+      get: async () => ({ data, headers }),
+      put: async (_url: string, _body: unknown, config: { headers: Record<string, string> }) => {
+        sent.push(config.headers);
+        return { data: ["m"], headers };
+      },
+    });
+    return { svc, sent };
+  };
+
+  it("reads the revision with the document, in JSON and YAML", async () => {
+    const { svc } = service({ etag: '"r1"' }, { name: "m" });
+    expect(await svc.getSemanticModelDocument("p", "13")).toEqual({ document: { name: "m" }, revision: '"r1"' });
+    expect((await svc.getSemanticModelDocument("p", "13", "yaml")).revision).toBe('"r1"');
+    expect((await svc.getSemanticModelDocument("p", "13", "ossie")).revision).toBeUndefined();
+    expect(await service({}, null).svc.getSemanticModelDocument("p", "13")).toEqual({ document: null, revision: undefined });
+  });
+
+  it("saves against the revision given, quoted, and unconditionally without one", async () => {
+    const { svc, sent } = service({ etag: '"r2"' }, null);
+    expect(await svc.saveSemanticModel("p", "13", "name: m", '"r1"')).toEqual({ models: ["m"], revision: '"r2"' });
+    await svc.saveSemanticModel("p", "13", { name: "m" }, "r1");
+    await svc.saveSemanticModel("p", "13", { name: "m" });
+    expect(sent).toEqual([{ "Content-Type": "application/yaml", "If-Match": '"r1"' }, { "If-Match": '"r1"' }, {}]);
+  });
+});

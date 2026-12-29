@@ -14,7 +14,7 @@ A semantic catalog stores one document: a model object, or an array of them. It 
 3. Start from peaka_get_semantic_model_template when writing from scratch. Keys starting with "_" are comments; drop them or keep them, they are ignored.
 4. Validate with peaka_validate_semantic_model and fix every problem it lists. Repeat until valid.
 5. Check the numbers by hand before saving (see "Getting the numbers right"): for each metric, write the plain SQL that computes it and note the result for a breakdown or two.
-6. Show the user what the model offers (explores, metrics with their meaning, dimensions) and what you checked, and save with peaka_save_semantic_model only after the user agrees. Saving takes effect at once for everyone using the catalog. For a model that is already in use, prefer saving the draft to a new semantic catalog first.
+6. Show the user what the model offers (explores, metrics with their meaning, dimensions) and what you checked, and save with peaka_save_semantic_model only after the user agrees. When changing a stored model, pass the revision peaka_get_semantic_model gave: the save is refused if someone saved the model since. Saving takes effect at once for everyone using the catalog. For a model that is already in use, prefer saving the draft to a new semantic catalog first.
 7. After saving, ask the same breakdowns with peaka_semantic_query and compare with step 5. A difference is a modelling error; fix it rather than explaining it away.
 
 ## Shape
