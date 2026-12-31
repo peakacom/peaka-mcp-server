@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { APIService } from "../../api.service";
-import type { PeakaSession, QueryPage, QueryPageOptions, QueryReadTable } from "../../types";
+import type { PeakaSession, QueryGovernance, QueryPage, QueryPageOptions, QueryReadTable } from "../../types";
 import { DEFAULT_ANSWER_CHARS, DEFAULT_TIMEOUT_MS, MAX_ANSWER_CHARS } from "../../constants";
 import { answerCharsOf } from "../../answerBudget";
 
@@ -86,6 +86,8 @@ export interface PagedQueryResult {
   tables?: QueryReadTable[];
   /** Rows on this page. */
   returnedRows: number;
+  /** Whether this answer is the whole result: false while a cursor leads to more rows or the run is still going. */
+  complete: boolean;
   /** Where the next page is, for peaka_read_query_page; absent on the last page. */
   cursor?: string;
   /** The run has not produced rows yet; read the cursor again. */
@@ -95,6 +97,8 @@ export interface PagedQueryResult {
   cellsCutTo?: number;
   /** A row of this page did not fit the answer even with its values cut, so the page's rows are not shown. */
   tooLarge?: true;
+  /** What an access rule did to this answer for the caller: rows limited, columns masked (DEV-4250). */
+  governance?: QueryGovernance;
   note?: string;
 }
 
@@ -125,7 +129,9 @@ export const parseCursor = (cursor: string): { queryId: string; page: string } |
  * Follows a run until it has rows or ends, up to [waitMs] from when the call started (the connection's timeout less a
  * margin, CUS-79): the Partner API answers a run still working with no rows and a nextUri, which is read again here
  * rather than handed to the model. A query that needs longer is answered with running and its cursor, and the model
- * reads on with peaka_read_query_page; the old blocking execute failed with a timeout instead.
+ * reads on with peaka_read_query_page; the old blocking execute failed with a timeout instead. Only the run's first
+ * page names the tables it reads and how, so they are kept for the page answered with: without them a slow live read
+ * would be taken for the whole table.
  */
 export const untilRows = async (
   svc: APIService,
@@ -141,11 +147,40 @@ export const untilRows = async (
     if (page.data?.length || !page.nextUri || left < 1_000) return page;
     const at = parseCursor(cursorOf(page.nextUri) ?? "");
     if (!at) return page;
-    page = await svc.readQueryPage(projectId, at.queryId, at.page, {
+    const next = await svc.readQueryPage(projectId, at.queryId, at.page, {
       ...options,
       maxWait: Math.min(options.maxWait, Math.floor(left / 1000)),
     });
+    page = next.tables?.length ? next : { ...next, tables: page.tables };
   }
+};
+
+/**
+ * What the model must say about an answer an access rule shaped (DEV-4250): the rows it reads are only those this
+ * caller may see, so a total or a breakdown is not the whole data's, and an absent group may exist; a masked value is
+ * hidden from the caller, not empty. Names tables and columns only, as the Partner API does.
+ */
+export const governanceNote = (governance: QueryGovernance | undefined): string => {
+  if (!governance) return "";
+  if (governance.unavailable) {
+    return "Whether an access rule limited this result could not be read: say the answer may cover only the rows you are allowed to see.";
+  }
+  const parts: string[] = [];
+  if (governance.rowsLimited?.length) {
+    parts.push(
+      `An access rule applies to the rows you read from ${governance.rowsLimited.join(", ")}: this result covers only the rows you may see, which may not be all of the data. ` +
+        "Report counts and totals as covering only the data you are allowed to see; do not present them as the whole data, " +
+        "and do not conclude that a value, group or segment missing here does not exist."
+    );
+  }
+  if (governance.masked?.length) {
+    const columns = [...new Set(governance.masked.map((m) => `${m.table}.${m.column}`))].join(", ");
+    parts.push(
+      `These columns are masked for you: ${columns}. A NULL or masked value there is hidden from you, not empty or missing; ` +
+        "say it is not shown to you, and treat anything computed from it as computed from masked values."
+    );
+  }
+  return parts.join(" ");
 };
 
 const cutTo = (value: string | null, limit: number | null): { value: string | null; cut: boolean } =>
@@ -183,6 +218,7 @@ export const pageResult = (page: QueryPage, limits: PageLimits = pageLimits(unde
     const rows = tooLarge ? [] : shaped.rows;
     const running = !tooLarge && rows.length === 0 && cursor !== undefined;
     const notes = [
+      governanceNote(page.governance),
       live.length
         ? `${live.join(", ")} ${live.length > 1 ? "were" : "was"} read live from a SaaS source, and a live read may return only the first page of records: do not present the result as complete.`
         : "",
@@ -192,7 +228,7 @@ export const pageResult = (page: QueryPage, limits: PageLimits = pageLimits(unde
       tooLarge
         ? `A row of this page is over the ${limits.answerChars.toLocaleString("en-US")} characters an answer may have even with every value cut to ${MIN_CELL_CHARS} characters, so this page's ${shaped.rows.length} row(s) are not shown: select fewer columns.${cursor ? " The cursor goes on after them." : ""}`
         : running
-          ? "The query is still running and has no rows yet: call peaka_read_query_page with the cursor."
+          ? "The query is still running and has no rows yet; this is not an empty result. Call peaka_read_query_page with the cursor and report no answer until it returns rows or complete is true."
           : cursor
             ? `More rows follow. These ${rows.length} rows are not the whole result: aggregate in SQL (COUNT, SUM, GROUP BY) for totals, or call peaka_read_query_page with the cursor for the next page. Pages are read in order and within 5 minutes of each other; the query is not run again.`
             : "",
@@ -204,7 +240,9 @@ export const pageResult = (page: QueryPage, limits: PageLimits = pageLimits(unde
       columns,
       rows,
       ...(page.tables?.length ? { tables: page.tables } : {}),
+      ...(page.governance ? { governance: { ...page.governance, note: undefined } } : {}),
       returnedRows: rows.length,
+      complete: cursor === undefined,
       ...(cursor ? { cursor } : {}),
       ...(running ? { running: true as const } : {}),
       ...(!tooLarge && shaped.truncatedCells ? { truncatedCells: shaped.truncatedCells, cellsCutTo: cellChars ?? undefined } : {}),

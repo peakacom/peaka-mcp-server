@@ -34,6 +34,14 @@
       "description": "List all projects accessible with the current API key. For Partner API keys, enumerates projects across all organizations and workspaces. For Project API keys, returns the single project bound to the key. Use this to discover projectIds, then pass the chosen projectId to subsequent tool calls."
     },
     {
+      "name": "peaka_list_project_tables",
+      "description": "Start here for a data question: every table of the project (or of one catalog or schema), one line each with its cache state, description, column names and joins. Requires projectId."
+    },
+    {
+      "name": "peaka_search_relevant_tables",
+      "description": "Find up to 10 candidate tables for a question when the project is too large to list. Requires projectId and question."
+    },
+    {
       "name": "peaka_get_project_metadata",
       "description": "Get metadata for all catalogs, schemas, and tables in a Peaka project in a single call. Optionally filter by catalogId and/or schemaName. Requires projectId. Use this tool to discover the data structure before writing queries."
     },
@@ -52,6 +60,10 @@
     {
       "name": "peaka_list_queries",
       "description": "List all saved queries in a Peaka project. Requires projectId. Returns query names, SQL content, and whether they are plain or materialized."
+    },
+    {
+      "name": "peaka_get_query",
+      "description": "Read a saved query by its ID: SQL, type and schedule. Requires projectId and queryId."
     },
     {
       "name": "peaka_execute_query",
@@ -76,6 +88,10 @@
     {
       "name": "peaka_refresh_materialized_query",
       "description": "Trigger a refresh on a materialized saved query in a Peaka project. Requires projectId. Use peaka_list_queries to find query IDs whose queryType is MATERIALIZED."
+    },
+    {
+      "name": "peaka_get_materialized_query_statuses",
+      "description": "Refresh status, last and next run and schedule of materialized queries, or of one with queryId. Requires projectId."
     },
     {
       "name": "peaka_create_cache",
@@ -150,8 +166,64 @@
       "description": "Delete a semantic table from a semantic catalog. Requires projectId, catalogId, and tableId. The underlying saved query is not affected."
     },
     {
+      "name": "peaka_list_semantic_models",
+      "description": "List the project's semantic models: catalogs, models and the explores each offers."
+    },
+    {
+      "name": "peaka_describe_semantic_explore",
+      "description": "Describe an explore of a semantic model (or the whole model): metrics, dimensions with their time grains, parameters, descriptions."
+    },
+    {
+      "name": "peaka_list_semantic_questions",
+      "description": "List the saved questions of the project's semantic models, each as the SQL statement that asks it."
+    },
+    {
+      "name": "peaka_semantic_query",
+      "description": "Ask an explore of a semantic model a structured question (metrics, dimensions, filters, sort, limit); returns the statement Peaka ran and the first page of rows."
+    },
+    {
+      "name": "peaka_compile_semantic_query",
+      "description": "The SQL statement a structured question becomes and which rollup would answer it, without running it. Requires projectId, model and explore."
+    },
+    {
+      "name": "peaka_list_semantic_rollups",
+      "description": "List the rollups (pre-aggregated tables) of a semantic catalog and whether each is read now. Requires projectId and catalogId."
+    },
+    {
+      "name": "peaka_import_semantic_ossie",
+      "description": "Read an Apache Ossie document into a draft model document; nothing is stored. Requires projectId and document."
+    },
+    {
+      "name": "peaka_validate_semantic_model",
+      "description": "Check a semantic model document against a semantic catalog without storing it."
+    },
+    {
+      "name": "peaka_get_semantic_model_guide",
+      "description": "How to write a Peaka semantic model: workflow, format, and checks that its metrics give the right numbers."
+    },
+    {
+      "name": "peaka_get_semantic_model_template",
+      "description": "A complete example semantic model document. Requires projectId."
+    },
+    {
+      "name": "peaka_get_semantic_model",
+      "description": "The model document stored on a semantic catalog, as written. Requires projectId and catalogId."
+    },
+    {
+      "name": "peaka_save_semantic_model",
+      "description": "Save a model document to a semantic catalog, replacing the stored one; validated first. Requires projectId, catalogId and document."
+    },
+    {
       "name": "peaka_refresh_project_metadata",
       "description": "Refresh project metadata for a specific catalog. Requires projectId. Use when a data source has structurally changed (e.g. new tables or columns added). Triggers the refresh asynchronously and returns immediately; poll peaka_get_metadata_refresh_status to track progress until COMPLETED or FAILED."
+    },
+    {
+      "name": "peaka_get_metadata_operation",
+      "description": "Read a metadata refresh by the runId its start returned; only done means success. Requires projectId and runId."
+    },
+    {
+      "name": "peaka_list_table_metadata",
+      "description": "Read one page of the collected table metadata, tables excluded from AI included. Requires projectId and permission to manage metadata."
     },
     {
       "name": "peaka_get_metadata_refresh_status",

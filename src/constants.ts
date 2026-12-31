@@ -489,9 +489,62 @@ To find the tables for a question, use two calls instead of listing catalogs, sc
 2. peaka_get_project_metadata with tables=["catalog.schema.table", ...] returns the chosen tables' columns, types, descriptions and relations in one call.
 Then run SQL with peaka_execute_sql_query. If the project is too large to list, the first call returns its schemas: list one schema, or use peaka_search_relevant_tables.
 
+Semantic models: for a business question (revenue, counts, rates, broken down by something), check the project's semantic models first with peaka_list_semantic_models. A model's explores answer with governed metrics (already aggregated) and dimensions; its saved questions (peaka_list_semantic_questions) are ready answers. When an explore fits:
+1. peaka_describe_semantic_explore gives its metrics, dimensions with their grains, segments (named filters) and parameters.
+2. Ask it with peaka_semantic_query, naming metrics, dimensions, filters and segments; Peaka writes the SQL from the model's definitions, the answer says whether a rollup answered it, and a refusal names what is offered instead. Prefer this to writing SQL against the explore or its source tables: it is fewer calls and cannot double-count.
+3. Write SQL yourself (peaka_execute_sql_query on <catalog>.<model>.<explore>) only for what a question cannot say; never SUM or AVG a metric again.
+In peaka_list_project_tables a table marked [explore] is such an explore, and one marked [saved question] a saved answer.
+
+To create or change a semantic model, read peaka_get_semantic_model_guide first, validate every draft with peaka_validate_semantic_model, and save with peaka_save_semantic_model only after the user has seen it. peaka_list_semantic_rollups says which rollups (pre-aggregated tables) a model keeps and whether they are built.
+
 Answering:
 - Say what the numbers cover: tables, filters, time window. When a result has more pages (a cursor) you did not read, or a SaaS table was read live, say it may be incomplete.
 - An unknown is not zero: when the data cannot answer (a missing table, no field to match on, a partial read), say it cannot be determined; never give 0 or "none" for it.
+- An answer with governance was shaped by an access rule for you: rowsLimited means it covers only the rows you may see, so say its totals are not the whole data's and never conclude that a missing group does not exist; a masked column's NULL is hidden from you, not empty, so say it is not shown to you.
 - State units and assumptions (currency, cents or units, time zone); when the data has no unit, say so.
 
 A table of a SaaS source that is not marked [cached] is read live, and a live read may return only its first page of records: say so instead of presenting it as the whole table. A database table (e.g. Oracle) is read live and in full; caching it does not help. The list gives this in each schema's header. Do not create caches to work around a failing or slow query, and create one only when the user asks for it or agrees.`;
+
+/** The semantic model API (DEV-4250): every path under the project, its parts encoded. */
+const semanticBase = (projectId: string) => `data/projects/${encodeURIComponent(projectId)}/semantic`;
+
+export const SEMANTIC_MODELS_URL_TEMPLATE = ({ projectId }: { projectId: string }) => `${semanticBase(projectId)}/models`;
+
+export const SEMANTIC_MODEL_DEFINITION_URL_TEMPLATE = ({
+  projectId,
+  catalogId,
+  model,
+}: {
+  projectId: string;
+  catalogId: string;
+  model: string;
+}) => `${semanticBase(projectId)}/catalogs/${encodeURIComponent(catalogId)}/models/${encodeURIComponent(model)}`;
+
+export const SEMANTIC_EXPLORE_DEFINITION_URL_TEMPLATE = (at: {
+  projectId: string;
+  catalogId: string;
+  model: string;
+  explore: string;
+}) => `${SEMANTIC_MODEL_DEFINITION_URL_TEMPLATE(at)}/explores/${encodeURIComponent(at.explore)}`;
+
+export const SEMANTIC_QUESTIONS_URL_TEMPLATE = ({ projectId }: { projectId: string }) => `${semanticBase(projectId)}/questions`;
+
+export const SEMANTIC_QUERY_URL_TEMPLATE = ({ projectId }: { projectId: string }) => `${semanticBase(projectId)}/query`;
+
+export const SEMANTIC_COMPILE_URL_TEMPLATE = ({ projectId }: { projectId: string }) => `${semanticBase(projectId)}/query/compile`;
+
+export const SEMANTIC_MODEL_DOCUMENT_URL_TEMPLATE = ({ projectId, catalogId }: { projectId: string; catalogId: string }) =>
+  `${semanticBase(projectId)}/catalogs/${encodeURIComponent(catalogId)}/model`;
+
+export const SEMANTIC_MODEL_TEMPLATE_URL_TEMPLATE = ({ projectId }: { projectId: string }) => `${semanticBase(projectId)}/model-template`;
+
+export const SEMANTIC_MODEL_VALIDATE_URL_TEMPLATE = ({ projectId, catalogId }: { projectId: string; catalogId: string }) =>
+  `${semanticBase(projectId)}/catalogs/${encodeURIComponent(catalogId)}/model/validate`;
+
+export const SEMANTIC_ROLLUPS_URL_TEMPLATE = ({ projectId, catalogId }: { projectId: string; catalogId: string }) =>
+  `${semanticBase(projectId)}/catalogs/${encodeURIComponent(catalogId)}/rollups`;
+
+export const SEMANTIC_MODEL_OSSIE_URL_TEMPLATE = ({ projectId, catalogId }: { projectId: string; catalogId: string }) =>
+  `${semanticBase(projectId)}/catalogs/${encodeURIComponent(catalogId)}/model/ossie`;
+
+export const SEMANTIC_OSSIE_IMPORT_URL_TEMPLATE = ({ projectId }: { projectId: string }) => `${semanticBase(projectId)}/ossie/import`;
